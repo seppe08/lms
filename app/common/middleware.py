@@ -5,6 +5,7 @@ from uuid import uuid4
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.types import ASGIApp
 
 from app.core.config import settings
 from app.core.logging import request_id_ctx_var
@@ -64,10 +65,14 @@ class SentryAgentMiddleware(BaseHTTPMiddleware):
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Adds baseline HTTP security headers to all responses."""
 
+    def __init__(self, app: ASGIApp, environment: str | None = None) -> None:
+        super().__init__(app)
+        self.environment = environment or settings.ENVIRONMENT
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        if settings.ENVIRONMENT in ("production", "testing"):
+        if self.environment in ("production", "testing"):
             response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault(

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from app.api.deps import CurrentUser, DbSession, PaginationDep
+from app.api.deps import CurrentUser, DbSession, OptionalCurrentUser, PaginationDep
 from app.common.pagination import PaginatedResponse
 from app.schemas.review import (
     CourseRatingSummary,
@@ -47,12 +47,14 @@ async def list_course_reviews(
     course_id: int,
     db: DbSession,
     pagination: PaginationDep,
+    actor: OptionalCurrentUser,
 ) -> PaginatedResponse[ReviewRead]:
     reviews, total = await review_service.list_course_reviews(
         db,
         course_id=course_id,
         page=pagination.page,
         per_page=pagination.per_page,
+        actor=actor,
     )
     return PaginatedResponse.create(
         items=[ReviewRead.model_validate(r) for r in reviews],
@@ -71,8 +73,9 @@ async def list_course_reviews(
 async def get_course_rating_summary(
     course_id: int,
     db: DbSession,
+    actor: OptionalCurrentUser,
 ) -> CourseRatingSummary:
-    return await review_service.get_course_rating_summary(db, course_id=course_id)
+    return await review_service.get_course_rating_summary(db, course_id=course_id, actor=actor)
 
 
 @router.patch(

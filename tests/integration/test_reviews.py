@@ -115,3 +115,60 @@ async def test_course_reviews_lifecycle(
     new_summary = (await client.get(f"/api/v1/courses/{course.id}/reviews/summary")).json()
     assert new_summary["review_count"] == 1
     assert new_summary["average_rating"] == 3.0
+
+
+async def test_review_visibility_and_comment_clearing(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    student_headers: dict[str, str],
+    second_student_headers: dict[str, str],
+    instructor_user: User,
+    instructor_headers: dict[str, str],
+) -> None:
+    draft_course = await create_course_record(
+        db_session,
+        instructor=instructor_user,
+        title="Unpublished Course",
+        status=CourseStatus.DRAFT,
+    )
+
+    # Draft course reviews & summary are hidden from public/students (404)
+    assert (await client.get(f"/api/v1/courses/{draft_course.id}/reviews")).status_code == 404
+    assert (
+        await client.get(
+            f"/api/v1/courses/{draft_course.id}/reviews/summary",
+            headers=student_headers,
+        )
+    ).status_code == 404
+
+    # Course owner can still inspect them
+    assert (
+        await client.get(
+            f"/api/v1/courses/{draft_course.id}/reviews",
+            headers=instructor_headers,
+        )
+    ).status_code == 200
+    assert (
+        await client.get(
+            f"/api/v1/courses/{draft_course.id}/reviews/summary",
+            headers=instructor_headers,
+        )
+    ).status_code == 200
+
+    # Publish, review, then clear comment with null
+    await client.post(f"/api/v1/courses/{draft_course.id}/publish", headers=instructor_headers)
+    await client.post(f"/api/v1/courses/{draft_course.id}/enroll", headers=second_student_headers)
+    rev = (
+        await client.post(
+            f"/api/v1/courses/{draft_course.id}/reviews",
+            headers=second_student_headers,
+            json={"rating": 4, "comment": "Nice course"},
+        )
+    ).json()
+    cleared = await client.patch(
+        f"/api/v1/reviews/{rev['id']}",
+        headers=second_student_headers,
+        json={"comment": None},
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["comment"] is None

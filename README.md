@@ -10,7 +10,7 @@ A production-ready **Learning Management System (LMS) REST API** built with **Fa
 HTTP Request
    │
    ▼
-Middleware (SecurityHeaders, RequestID + Structured JSON Access Logs, CORS)
+Middleware (SecurityHeaders, RequestID + Structured JSON Access Logs, optional SentryAgent, CORS)
    │
    ▼
 API Routers  (app/api/v1/)       ── Thin HTTP parsing, JWT auth & RBAC dependencies
@@ -82,7 +82,8 @@ User ──< Enrollment >── Course ──< Module ──< Lesson
 │   ├── core/
 │   │   ├── config.py           # Typed pydantic-settings with production guards
 │   │   ├── logging.py          # Structured JSON logging with request_id
-│   │   └── security.py         # Argon2 hashing + JWT access/refresh tokens
+│   │   ├── security.py         # Argon2 hashing + JWT access/refresh tokens
+│   │   └── sentry_agent.py     # Sentry Agent Tracing conversation/user helpers
 │   ├── db/
 │   │   ├── base.py             # SQLAlchemy Base + constraint naming convention
 │   │   └── session.py          # Async engine & session factory
@@ -171,7 +172,8 @@ User ──< Enrollment >── Course ──< Module ──< Lesson
 | `REFRESH_TOKEN_EXPIRE_DAYS` | No | `7` | Refresh token lifetime (days) |
 | `CORS_ORIGINS` | No | `["http://localhost:3000"]` | JSON array of explicit allowed CORS origins |
 | `RATE_LIMIT_ENABLED` | No | `true` | Enable sliding-window rate limiting on auth routes |
-| `AUTH_RATE_LIMIT_REQUESTS` | No | `10` | Max requests per window per IP on register/login |
+| `TRUST_PROXY_HEADERS` | No | `false` | Trust rightmost `X-Forwarded-For` IP appended by an edge proxy |
+| `AUTH_RATE_LIMIT_REQUESTS` | No | `10` | Max requests per window per IP on `/auth/{register,login,refresh,logout}` |
 | `AUTH_RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Rate limit window in seconds |
 | `SENTRY_DSN` | No | `""` | Optional Sentry DSN for error tracking; SDK stays disabled when empty |
 | `SENTRY_TRACES_SAMPLE_RATE` | No | `0.1` | Fraction of traces sent to Sentry (`0.0`-`1.0`); `0.0` disables new traces |
@@ -191,14 +193,17 @@ Send `X-Sentry-Conversation-ID: conv_<stable-session-id>` on every request of a 
 
 See [`docs/API_CONVENTIONS.md`](docs/API_CONVENTIONS.md) for error format, pagination, auth headers, and the full RBAC matrix.
 
-- **Health**: `GET /health`, `GET /api/v1/health`
-- **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`
-- **Users**: `GET /users/me`, `PATCH /users/me`, `GET /users/me/enrollments`, plus Admin routes `GET/PATCH/DELETE /users/{id}`, `POST /users/{id}/deactivate`, `POST /users/{id}/activate`
+- **Health**: `GET /health` (liveness), `GET /api/v1/health` (DB readiness)
+- **Auth**: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`
+- **Users**: `GET /users/me`, `PATCH /users/me`, `GET /users/me/enrollments`, `GET /users/me/certificates`, plus Admin routes `GET /users`, `GET|PATCH|DELETE /users/{id}`, `POST /users/{id}/deactivate`, `POST /users/{id}/activate`
 - **Courses**: `GET /courses` (published, paginated, searchable), `GET /courses/manage`, `POST /courses`, `GET|PATCH|DELETE /courses/{id}`, `POST /courses/{id}/publish|unpublish|archive`, `GET /courses/{id}/roster`
 - **Modules**: `GET|POST /courses/{id}/modules`, `PUT /courses/{id}/modules/reorder`, `PATCH|DELETE /modules/{id}`
 - **Lessons**: `POST /modules/{id}/lessons`, `PUT /modules/{id}/lessons/reorder`, `GET|PATCH|DELETE /lessons/{id}` (full content gated to enrolled users, instructor, and admin)
 - **Enrollments**: `POST|DELETE /courses/{id}/enroll`
 - **Progress**: `POST|DELETE /lessons/{id}/complete`, `GET /courses/{id}/progress`
+- **Reviews**: `POST|GET /courses/{id}/reviews`, `GET /courses/{id}/reviews/summary`, `PATCH|DELETE /reviews/{id}`
+- **Certificates**: `POST /courses/{id}/certificate`, `GET /certificates/verify/{certificate_code}`
+- **Quizzes**: `GET|POST /modules/{id}/quizzes`, `GET|PATCH|DELETE /quizzes/{id}`, `POST /quizzes/{id}/questions`, `PATCH|DELETE /quizzes/questions/{id}`, `POST /quizzes/questions/{id}/options`, `PATCH|DELETE /quizzes/options/{id}`, `POST /quizzes/{id}/submit`, `GET /quizzes/{id}/submissions`
 
 ---
 
@@ -215,9 +220,10 @@ uv run alembic downgrade -1
 # Run full test suite with coverage
 uv run pytest --cov=app --cov-report=term-missing
 
-# Lint and format
+# Lint, format, and type check
 uv run ruff check .
 uv run ruff format --check .
+uv run mypy app
 ```
 
 To run integration tests against PostgreSQL instead of in-memory SQLite:
@@ -236,4 +242,4 @@ Run the full containerized stack (Postgres, one-shot `migrate` release job, and 
 docker compose up --build -d
 ```
 
-Migrations run as a dedicated release step (`migrate` service / release command `alembic upgrade head`) rather than inside application worker boot.
+Migrations run as a dedicated release step (`migrate` service / release command `alembic upgrade head`) rather than inside application worker boot. The container `HEALTHCHECK` probes `/health` for process liveness, while `/api/v1/health` checks database readiness (`503` if PostgreSQL is unreachable).

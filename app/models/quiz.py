@@ -55,7 +55,7 @@ class Quiz(TimestampMixin, Base):
     module: Mapped["Module"] = relationship(back_populates="quizzes")
     questions: Mapped[list["QuizQuestion"]] = relationship(
         back_populates="quiz",
-        order_by="QuizQuestion.position",
+        order_by="QuizQuestion.position, QuizQuestion.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
@@ -98,7 +98,7 @@ class QuizQuestion(TimestampMixin, Base):
     quiz: Mapped["Quiz"] = relationship(back_populates="questions")
     options: Mapped[list["QuestionOption"]] = relationship(
         back_populates="question",
-        order_by="QuestionOption.position",
+        order_by="QuestionOption.position, QuestionOption.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

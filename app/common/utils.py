@@ -1,4 +1,7 @@
 import re
+from typing import Annotated
+
+from pydantic import BeforeValidator
 
 
 def slugify(value: str) -> str:
@@ -20,6 +23,16 @@ def calculate_completion_percentage(completed_lessons: int, total_lessons: int) 
 def escape_like_pattern(value: str) -> str:
     """Escape SQL LIKE/ILIKE wildcard characters (\\, %, _)."""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def strip_text(value: object) -> object:
+    """Strip surrounding whitespace from string inputs before field length validation."""
+    if isinstance(value, str):
+        return value.strip()
+    return value
+
+
+StrippedStr = Annotated[str, BeforeValidator(strip_text)]
 
 
 def validate_password_strength(password: str) -> str:

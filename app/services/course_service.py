@@ -496,6 +496,9 @@ async def update_lesson(
         else:
             setattr(lesson, field, value)
 
+    if new_type == LessonContentType.TEXT and "content_url" not in updates:
+        lesson.content_url = None
+
     try:
         await db.commit()
         await db.refresh(lesson)

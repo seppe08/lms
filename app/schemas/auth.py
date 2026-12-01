@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.common.utils import validate_password_strength
+from app.common.utils import StrippedStr, validate_password_strength
 from app.schemas.user import UserRead
 
 
@@ -16,7 +16,7 @@ class RegisterRequest(BaseModel):
     )
 
     email: EmailStr
-    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+    full_name: StrippedStr | None = Field(default=None, min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=128)
 
     @field_validator("email")

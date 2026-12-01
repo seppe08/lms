@@ -27,6 +27,37 @@ from app.schemas.quiz import (
 from app.services.course_service import can_manage_course
 
 
+def _validate_question_options(
+    question_type: str,
+    options: list[QuestionOption],
+) -> None:
+    """Ensure a question retains valid option counts and correct-answer invariants."""
+    if len(options) < 2:
+        raise BadRequestError(
+            "Questions must retain at least 2 options",
+            code="MINIMUM_OPTIONS_REQUIRED",
+        )
+    correct_count = sum(1 for opt in options if opt.is_correct)
+    if correct_count == 0:
+        raise BadRequestError(
+            "Questions must have at least one correct option",
+            code="NO_CORRECT_OPTION",
+        )
+    if question_type in ("multiple_choice", "true_false") and correct_count != 1:
+        raise BadRequestError(
+            f"{question_type} questions must have exactly one correct option",
+            code="MULTIPLE_CORRECT_OPTIONS",
+        )
+
+
+async def _commit_or_rollback(db: AsyncSession) -> None:
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
+
+
 async def create_quiz(
     db: AsyncSession,
     *,
@@ -43,17 +74,25 @@ async def create_quiz(
     if not can_manage_course(module.course, actor):
         raise ForbiddenError("Only the course instructor or an administrator can add quizzes")
 
+    if payload.position is None:
+        max_pos = await db.scalar(
+            select(func.coalesce(func.max(Quiz.position), 0)).where(Quiz.module_id == module_id)
+        )
+        position = int(max_pos or 0) + 1
+    else:
+        position = payload.position
+
     quiz = Quiz(
         module_id=module_id,
         title=payload.title,
         description=payload.description,
         passing_score=payload.passing_score,
         max_attempts=payload.max_attempts,
-        position=payload.position,
+        position=position,
         is_published=payload.is_published,
     )
     db.add(quiz)
-    await db.commit()
+    await _commit_or_rollback(db)
     loaded_quiz = await db.scalar(
         select(Quiz)
         .options(selectinload(Quiz.questions).selectinload(QuizQuestion.options))
@@ -83,7 +122,7 @@ async def update_quiz(
     for field, val in payload.model_dump(exclude_unset=True).items():
         setattr(quiz, field, val)
 
-    await db.commit()
+    await _commit_or_rollback(db)
     loaded_quiz = await db.scalar(
         select(Quiz)
         .options(selectinload(Quiz.questions).selectinload(QuizQuestion.options))
@@ -105,7 +144,7 @@ async def delete_quiz(db: AsyncSession, *, quiz_id: int, actor: User) -> None:
         raise ForbiddenError("Only the course instructor or an administrator can delete this quiz")
 
     await db.delete(quiz)
-    await db.commit()
+    await _commit_or_rollback(db)
 
 
 async def add_question(
@@ -126,27 +165,39 @@ async def add_question(
     if not can_manage_course(quiz.module.course, actor):
         raise ForbiddenError("Only the course instructor or an administrator can modify this quiz")
 
+    if payload.position is None:
+        max_pos = await db.scalar(
+            select(func.coalesce(func.max(QuizQuestion.position), 0)).where(
+                QuizQuestion.quiz_id == quiz_id
+            )
+        )
+        position = int(max_pos or 0) + 1
+    else:
+        position = payload.position
+
     question = QuizQuestion(
         quiz_id=quiz_id,
         question_text=payload.question_text,
         question_type=payload.question_type,
         points=payload.points,
-        position=payload.position,
+        position=position,
         explanation=payload.explanation,
     )
     db.add(question)
-    await db.flush()
-
-    for opt_payload in payload.options:
-        opt = QuestionOption(
-            question_id=question.id,
-            option_text=opt_payload.option_text,
-            is_correct=opt_payload.is_correct,
-            position=opt_payload.position,
-        )
-        db.add(opt)
-
-    await db.commit()
+    try:
+        await db.flush()
+        for idx, opt_payload in enumerate(payload.options, start=1):
+            opt = QuestionOption(
+                question_id=question.id,
+                option_text=opt_payload.option_text,
+                is_correct=opt_payload.is_correct,
+                position=opt_payload.position if opt_payload.position is not None else idx,
+            )
+            db.add(opt)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     # Refresh with options loaded
     question_full = await db.scalar(
         select(QuizQuestion)
@@ -179,10 +230,14 @@ async def update_question(
             "Only the course instructor or an administrator can modify this question"
         )
 
-    for field, val in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    target_type = updates.get("question_type", question.question_type)
+    _validate_question_options(target_type, list(question.options))
+
+    for field, val in updates.items():
         setattr(question, field, val)
 
-    await db.commit()
+    await _commit_or_rollback(db)
     loaded_question = await db.scalar(
         select(QuizQuestion)
         .options(selectinload(QuizQuestion.options))
@@ -208,7 +263,7 @@ async def delete_question(db: AsyncSession, *, question_id: int, actor: User) ->
         )
 
     await db.delete(question)
-    await db.commit()
+    await _commit_or_rollback(db)
 
 
 async def add_option(
@@ -242,14 +297,19 @@ async def add_option(
             code="MULTIPLE_CORRECT_OPTIONS",
         )
 
+    position = (
+        payload.position
+        if payload.position is not None
+        else max((opt.position for opt in question.options), default=0) + 1
+    )
     option = QuestionOption(
         question_id=question_id,
         option_text=payload.option_text,
         is_correct=payload.is_correct,
-        position=payload.position,
+        position=position,
     )
     db.add(option)
-    await db.commit()
+    await _commit_or_rollback(db)
     await db.refresh(option)
     return option
 
@@ -280,20 +340,23 @@ async def update_option(
         )
 
     updates = payload.model_dump(exclude_unset=True)
-    if (
-        updates.get("is_correct") is True
-        and option.question.question_type in ("multiple_choice", "true_false")
-        and any(opt.is_correct and opt.id != option.id for opt in option.question.options)
-    ):
-        raise BadRequestError(
-            f"{option.question.question_type} questions can only have one correct option",
-            code="MULTIPLE_CORRECT_OPTIONS",
-        )
+    if "is_correct" in updates and updates["is_correct"] is not None:
+        simulated = [
+            QuestionOption(
+                id=opt.id,
+                question_id=opt.question_id,
+                option_text=opt.option_text,
+                is_correct=(updates["is_correct"] if opt.id == option.id else opt.is_correct),
+                position=opt.position,
+            )
+            for opt in option.question.options
+        ]
+        _validate_question_options(option.question.question_type, simulated)
 
     for field, val in updates.items():
         setattr(option, field, val)
 
-    await db.commit()
+    await _commit_or_rollback(db)
     await db.refresh(option)
     return option
 
@@ -316,14 +379,12 @@ async def delete_option(db: AsyncSession, *, option_id: int, actor: User) -> Non
         raise ForbiddenError(
             "Only the course instructor or an administrator can delete this option"
         )
-    if len(option.question.options) <= 2:
-        raise BadRequestError(
-            "Questions must retain at least 2 options",
-            code="MINIMUM_OPTIONS_REQUIRED",
-        )
+
+    remaining_options = [opt for opt in option.question.options if opt.id != option.id]
+    _validate_question_options(option.question.question_type, remaining_options)
 
     await db.delete(option)
-    await db.commit()
+    await _commit_or_rollback(db)
 
 
 async def list_module_quizzes(
@@ -331,7 +392,7 @@ async def list_module_quizzes(
     *,
     module_id: int,
     actor: User,
-) -> list[Quiz]:
+) -> tuple[list[Quiz], bool]:
     module = await db.scalar(
         select(Module).options(selectinload(Module.course)).where(Module.id == module_id)
     )
@@ -360,7 +421,7 @@ async def list_module_quizzes(
     if not is_manager:
         stmt = stmt.where(Quiz.is_published.is_(True))
     stmt = stmt.order_by(Quiz.position.asc(), Quiz.id.asc())
-    return list((await db.scalars(stmt)).all())
+    return list((await db.scalars(stmt)).all()), is_manager
 
 
 async def get_quiz(
@@ -368,7 +429,7 @@ async def get_quiz(
     *,
     quiz_id: int,
     actor: User,
-) -> Quiz:
+) -> tuple[Quiz, bool]:
     quiz = await db.scalar(
         select(Quiz)
         .options(
@@ -380,8 +441,9 @@ async def get_quiz(
     if not quiz:
         raise NotFoundError("Quiz not found", code="QUIZ_NOT_FOUND")
 
-    # If actor is not instructor/admin, course and quiz must be published and user enrolled
-    if not can_manage_course(quiz.module.course, actor):
+    is_manager = can_manage_course(quiz.module.course, actor)
+    # If actor is not course instructor/admin, course and quiz must be published and user enrolled
+    if not is_manager:
         if quiz.module.course.status != CourseStatus.PUBLISHED.value or not quiz.is_published:
             raise NotFoundError("Quiz not found", code="QUIZ_NOT_FOUND")
         enrollment = await db.scalar(
@@ -394,7 +456,7 @@ async def get_quiz(
         if not enrollment:
             raise ForbiddenError("You must be enrolled to view this quiz", code="NOT_ENROLLED")
 
-    return quiz
+    return quiz, is_manager
 
 
 async def submit_quiz(
@@ -429,20 +491,30 @@ async def submit_quiz(
     if not enrollment:
         raise ForbiddenError("You must be enrolled to take this quiz", code="NOT_ENROLLED")
 
-    # Check attempt limit
-    attempts_count = int(
-        await db.scalar(
-            select(func.count(QuizSubmission.id)).where(
+    # Check attempt limit and next attempt number
+    attempt_stats = (
+        await db.execute(
+            select(
+                func.count(QuizSubmission.id),
+                func.coalesce(func.max(QuizSubmission.attempt_number), 0),
+            ).where(
                 QuizSubmission.quiz_id == quiz_id,
                 QuizSubmission.user_id == actor.id,
             )
         )
-        or 0
-    )
+    ).one()
+    attempts_count = int(attempt_stats[0] or 0)
+    max_attempt_number = int(attempt_stats[1] or 0)
     if quiz.max_attempts and attempts_count >= quiz.max_attempts:
         raise BadRequestError(
             f"Maximum attempts ({quiz.max_attempts}) reached for this quiz",
             code="MAX_ATTEMPTS_REACHED",
+        )
+
+    if not quiz.questions:
+        raise BadRequestError(
+            "Quiz has no questions and cannot be submitted",
+            code="EMPTY_QUIZ",
         )
 
     # Validate submitted answers against quiz questions and options
@@ -489,7 +561,7 @@ async def submit_quiz(
         )
         answer_records.append(ans_record)
 
-    score_pct = round((points_scored / total_points) * 100, 2) if total_points > 0 else 100.0
+    score_pct = round((points_scored / total_points) * 100, 2) if total_points > 0 else 0.0
     passed = score_pct >= quiz.passing_score
 
     submission = QuizSubmission(
@@ -499,7 +571,7 @@ async def submit_quiz(
         points_scored=points_scored,
         total_points=total_points,
         passed=passed,
-        attempt_number=attempts_count + 1,
+        attempt_number=max_attempt_number + 1,
     )
     db.add(submission)
     try:

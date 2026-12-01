@@ -44,7 +44,7 @@ class Course(TimestampMixin, Base):
     instructor: Mapped["User"] = relationship(back_populates="courses")
     modules: Mapped[list["Module"]] = relationship(
         back_populates="course",
-        order_by="Module.position",
+        order_by="Module.position, Module.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
@@ -84,13 +84,13 @@ class Module(TimestampMixin, Base):
     course: Mapped["Course"] = relationship(back_populates="modules")
     lessons: Mapped[list["Lesson"]] = relationship(
         back_populates="module",
-        order_by="Lesson.position",
+        order_by="Lesson.position, Lesson.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
     quizzes: Mapped[list["Quiz"]] = relationship(
         back_populates="module",
-        order_by="Quiz.position",
+        order_by="Quiz.position, Quiz.id",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )

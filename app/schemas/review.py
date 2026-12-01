@@ -2,19 +2,22 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.common.utils import StrippedStr
 from app.schemas.user import UserSummary
 
 
 class ReviewCreate(BaseModel):
     rating: int = Field(ge=1, le=5, description="Rating from 1 to 5 stars")
-    comment: str | None = Field(
+    comment: StrippedStr | None = Field(
         default=None, max_length=1000, description="Optional review comment"
     )
 
 
 class ReviewUpdate(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5, description="Updated rating 1 to 5")
-    comment: str | None = Field(default=None, max_length=1000, description="Updated comment")
+    comment: StrippedStr | None = Field(
+        default=None, max_length=1000, description="Updated comment"
+    )
 
 
 class ReviewRead(BaseModel):

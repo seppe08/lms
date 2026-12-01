@@ -1,7 +1,9 @@
 from datetime import datetime
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.common.utils import StrippedStr
 from app.models.enums import CourseStatus, LessonContentType
 from app.schemas.user import UserSummary
 
@@ -10,8 +12,9 @@ def _validate_http_url(value: str | None) -> str | None:
     if value is None:
         return None
     cleaned = value.strip()
-    if not cleaned.startswith(("http://", "https://")):
-        raise ValueError("content_url must start with http:// or https://")
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError("content_url must be a valid http:// or https:// URL")
     return cleaned
 
 
@@ -25,9 +28,11 @@ class CourseCreate(BaseModel):
         }
     )
 
-    title: str = Field(min_length=3, max_length=200)
-    slug: str | None = Field(default=None, min_length=3, max_length=220, pattern=r"^[a-z0-9-]+$")
-    description: str | None = Field(default=None, max_length=5000)
+    title: StrippedStr = Field(min_length=3, max_length=200)
+    slug: StrippedStr | None = Field(
+        default=None, min_length=3, max_length=220, pattern=r"^[a-z0-9-]+$"
+    )
+    description: StrippedStr | None = Field(default=None, max_length=5000)
 
 
 class CourseUpdate(BaseModel):
@@ -40,9 +45,11 @@ class CourseUpdate(BaseModel):
         }
     )
 
-    title: str | None = Field(default=None, min_length=3, max_length=200)
-    slug: str | None = Field(default=None, min_length=3, max_length=220, pattern=r"^[a-z0-9-]+$")
-    description: str | None = Field(default=None, max_length=5000)
+    title: StrippedStr | None = Field(default=None, min_length=3, max_length=200)
+    slug: StrippedStr | None = Field(
+        default=None, min_length=3, max_length=220, pattern=r"^[a-z0-9-]+$"
+    )
+    description: StrippedStr | None = Field(default=None, max_length=5000)
 
 
 class ModuleCreate(BaseModel):
@@ -50,12 +57,12 @@ class ModuleCreate(BaseModel):
         json_schema_extra={"example": {"title": "Getting Started", "position": 1}}
     )
 
-    title: str = Field(min_length=2, max_length=200)
+    title: StrippedStr = Field(min_length=2, max_length=200)
     position: int | None = Field(default=None, ge=1)
 
 
 class ModuleUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=200)
+    title: StrippedStr | None = Field(default=None, min_length=2, max_length=200)
     position: int | None = Field(default=None, ge=1)
 
 
@@ -72,7 +79,7 @@ class LessonCreate(BaseModel):
         }
     )
 
-    title: str = Field(min_length=2, max_length=200)
+    title: StrippedStr = Field(min_length=2, max_length=200)
     content_type: LessonContentType
     content: str | None = Field(default=None, max_length=50000)
     content_url: str | None = Field(default=None, max_length=1000)
@@ -96,7 +103,7 @@ class LessonCreate(BaseModel):
 
 
 class LessonUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=2, max_length=200)
+    title: StrippedStr | None = Field(default=None, min_length=2, max_length=200)
     content_type: LessonContentType | None = None
     content: str | None = Field(default=None, max_length=50000)
     content_url: str | None = Field(default=None, max_length=1000)

@@ -116,6 +116,14 @@ async def test_sliding_window_rate_limiter() -> None:
     assert retry_after >= 1
     assert (await limiter.check("ip2"))[0] is True
 
+    # Stale buckets are pruned when bucket count reaches _MAX_BUCKETS_BEFORE_PRUNE
+    limiter._MAX_BUCKETS_BEFORE_PRUNE = 2
+    limiter._buckets["stale"] = limiter._buckets["ip1"].copy()
+    limiter._buckets["stale"].clear()
+    limiter._buckets["stale"].append(-1000.0)
+    assert (await limiter.check("ip3"))[0] is True
+    assert "stale" not in limiter._buckets
+
 
 def test_production_settings_enforces_hardening() -> None:
     with pytest.raises(PydanticValidationError):

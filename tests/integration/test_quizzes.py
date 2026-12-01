@@ -318,3 +318,132 @@ async def test_quiz_publishing_and_validation_guards(
     )
     assert bad_sub.status_code == 400
     assert bad_sub.json()["error"]["code"] == "INVALID_OPTION_ID"
+
+
+async def test_quiz_security_and_invariant_edge_cases(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    student_headers: dict[str, str],
+    instructor_user: User,
+    instructor_headers: dict[str, str],
+    other_instructor_headers: dict[str, str],
+) -> None:
+    course = await create_course_record(
+        db_session,
+        instructor=instructor_user,
+        title="Quiz Edge Cases Course",
+        status=CourseStatus.PUBLISHED,
+    )
+    module = await create_module_record(db_session, course=course, title="Module 1")
+
+    # Auto-incrementing quiz positions when omitted
+    q1 = (
+        await client.post(
+            f"/api/v1/modules/{module.id}/quizzes",
+            headers=instructor_headers,
+            json={"title": "First Quiz"},
+        )
+    ).json()
+    q2 = (
+        await client.post(
+            f"/api/v1/modules/{module.id}/quizzes",
+            headers=instructor_headers,
+            json={"title": "Empty Quiz"},
+        )
+    ).json()
+    assert q1["position"] == 1
+    assert q2["position"] == 2
+
+    # Non-owner instructor enrolled as a student must NOT see answer keys
+    await client.post(f"/api/v1/courses/{course.id}/enroll", headers=other_instructor_headers)
+
+    # Empty quiz cannot be submitted
+    empty_sub = await client.post(
+        f"/api/v1/quizzes/{q2['id']}/submit",
+        headers=other_instructor_headers,
+        json={"answers": []},
+    )
+    assert empty_sub.status_code == 400
+    assert empty_sub.json()["error"]["code"] == "EMPTY_QUIZ"
+
+    # Add a multi_select question with 2 correct options and 1 incorrect option
+    question = (
+        await client.post(
+            f"/api/v1/quizzes/{q1['id']}/questions",
+            headers=instructor_headers,
+            json={
+                "question_text": "Select all prime numbers",
+                "question_type": "multi_select",
+                "options": [
+                    {"option_text": "2", "is_correct": True},
+                    {"option_text": "3", "is_correct": True},
+                    {"option_text": "4", "is_correct": False},
+                ],
+            },
+        )
+    ).json()
+    assert [o["position"] for o in question["options"]] == [1, 2, 3]
+
+    # Enrolled non-owner instructor gets QuizStudentRead (no is_correct / explanation)
+    list_resp = await client.get(
+        f"/api/v1/modules/{module.id}/quizzes",
+        headers=other_instructor_headers,
+    )
+    assert list_resp.status_code == 200
+    assert "is_correct" not in list_resp.json()[0]["questions"][0]["options"][0]
+    assert "explanation" not in list_resp.json()[0]["questions"][0]
+
+    detail_resp = await client.get(
+        f"/api/v1/quizzes/{q1['id']}",
+        headers=other_instructor_headers,
+    )
+    assert detail_resp.status_code == 200
+    assert "is_correct" not in detail_resp.json()["questions"][0]["options"][0]
+
+    # Duplicate question_id in submission is rejected (422)
+    dup_sub = await client.post(
+        f"/api/v1/quizzes/{q1['id']}/submit",
+        headers=other_instructor_headers,
+        json={
+            "answers": [
+                {"question_id": question["id"], "selected_option_ids": []},
+                {"question_id": question["id"], "selected_option_ids": []},
+            ]
+        },
+    )
+    assert dup_sub.status_code == 422
+
+    # Changing question_type to multiple_choice fails while 2 correct options exist
+    bad_type = await client.patch(
+        f"/api/v1/quizzes/questions/{question['id']}",
+        headers=instructor_headers,
+        json={"question_type": "multiple_choice"},
+    )
+    assert bad_type.status_code == 400
+    assert bad_type.json()["error"]["code"] == "MULTIPLE_CORRECT_OPTIONS"
+
+    # Unmark one correct option -> succeeds; unmarking the last correct option -> fails
+    opt_a, opt_b, _opt_c = question["options"]
+    assert (
+        await client.patch(
+            f"/api/v1/quizzes/options/{opt_a['id']}",
+            headers=instructor_headers,
+            json={"is_correct": False},
+        )
+    ).status_code == 200
+
+    last_unmark = await client.patch(
+        f"/api/v1/quizzes/options/{opt_b['id']}",
+        headers=instructor_headers,
+        json={"is_correct": False},
+    )
+    assert last_unmark.status_code == 400
+    assert last_unmark.json()["error"]["code"] == "NO_CORRECT_OPTION"
+
+    # Deleting the only remaining correct option fails even with 3 total options
+    del_correct = await client.delete(
+        f"/api/v1/quizzes/options/{opt_b['id']}",
+        headers=instructor_headers,
+    )
+    assert del_correct.status_code == 400
+    assert del_correct.json()["error"]["code"] == "NO_CORRECT_OPTION"

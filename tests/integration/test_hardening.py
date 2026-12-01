@@ -62,6 +62,30 @@ async def test_x_forwarded_for_ignored_when_trust_proxy_false(
     assert r2.status_code == 429
 
 
+async def test_x_forwarded_for_uses_rightmost_ip_when_trust_proxy_true(
+    client: AsyncClient, monkeypatch
+) -> None:
+    auth_rate_limiter.reset()
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(settings, "TRUST_PROXY_HEADERS", True)
+    monkeypatch.setattr(auth_rate_limiter, "max_requests", 1)
+
+    payload = {"email": "nobody@example.com", "password": "WrongPassword1"}
+    r1 = await client.post(
+        "/api/v1/auth/login",
+        json=payload,
+        headers={"X-Forwarded-For": "10.0.0.1, 198.51.100.5"},
+    )
+    # Spoofing a different leftmost IP while keeping the proxy-appended IP is still limited
+    r2 = await client.post(
+        "/api/v1/auth/login",
+        json=payload,
+        headers={"X-Forwarded-For": "203.0.113.9, 198.51.100.5"},
+    )
+    assert r1.status_code == 401
+    assert r2.status_code == 429
+
+
 async def test_sentry_debug_disabled_in_production() -> None:
     from httpx import ASGITransport
 

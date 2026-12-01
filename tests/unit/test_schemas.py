@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from app.common.pagination import PaginatedResponse
 from app.models.enums import LessonContentType
 from app.schemas.auth import RegisterRequest
-from app.schemas.course import LessonCreate, ReorderRequest
+from app.schemas.course import CourseCreate, LessonCreate, ReorderRequest
 
 
 def test_register_schema_normalizes_email() -> None:
@@ -53,3 +53,15 @@ def test_paginated_response_metadata() -> None:
     page3 = PaginatedResponse.create(items=["e"], total=5, page=3, per_page=2)
     assert page3.meta.has_next is False
     assert page3.meta.has_prev is True
+
+
+def test_whitespace_strings_and_empty_url_host_rejected() -> None:
+    with pytest.raises(ValidationError):
+        CourseCreate(title="   ")
+
+    with pytest.raises(ValidationError):
+        LessonCreate(
+            title="Video",
+            content_type=LessonContentType.VIDEO,
+            content_url="https://",
+        )

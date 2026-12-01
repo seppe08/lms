@@ -10,6 +10,21 @@ from app.models.enums import CourseStatus, EnrollmentStatus, UserRole
 from app.models.review import Review
 from app.models.user import User
 from app.schemas.review import CourseRatingSummary, ReviewCreate, ReviewUpdate
+from app.services.course_service import can_manage_course
+
+
+async def _get_visible_course(
+    db: AsyncSession,
+    course_id: int,
+    actor: User | None = None,
+) -> Course:
+    course = await db.get(Course, course_id)
+    if not course:
+        raise NotFoundError("Course not found", code="COURSE_NOT_FOUND")
+    if course.status != CourseStatus.PUBLISHED.value:
+        if actor is None or not can_manage_course(course, actor):
+            raise NotFoundError("Course not found", code="COURSE_NOT_FOUND")
+    return course
 
 
 async def create_review(
@@ -79,10 +94,9 @@ async def list_course_reviews(
     course_id: int,
     page: int,
     per_page: int,
+    actor: User | None = None,
 ) -> tuple[list[Review], int]:
-    course = await db.get(Course, course_id)
-    if not course:
-        raise NotFoundError("Course not found", code="COURSE_NOT_FOUND")
+    await _get_visible_course(db, course_id, actor=actor)
 
     total = int(
         await db.scalar(select(func.count(Review.id)).where(Review.course_id == course_id)) or 0
@@ -116,13 +130,15 @@ async def update_review(
     if actor.role != UserRole.ADMIN.value and review.user_id != actor.id:
         raise ForbiddenError("Only the author or an administrator can modify this review")
 
-    if payload.rating is not None:
-        review.rating = payload.rating
-    if payload.comment is not None:
-        review.comment = payload.comment
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(review, field, value)
 
-    await db.commit()
-    await db.refresh(review)
+    try:
+        await db.commit()
+        await db.refresh(review)
+    except Exception:
+        await db.rollback()
+        raise
     return review
 
 
@@ -134,11 +150,22 @@ async def delete_review(db: AsyncSession, *, review_id: int, actor: User) -> Non
     if actor.role != UserRole.ADMIN.value and review.user_id != actor.id:
         raise ForbiddenError("Only the author or an administrator can delete this review")
 
-    await db.delete(review)
-    await db.commit()
+    try:
+        await db.delete(review)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
 
 
-async def get_course_rating_summary(db: AsyncSession, *, course_id: int) -> CourseRatingSummary:
+async def get_course_rating_summary(
+    db: AsyncSession,
+    *,
+    course_id: int,
+    actor: User | None = None,
+) -> CourseRatingSummary:
+    await _get_visible_course(db, course_id, actor=actor)
+
     stmt = select(func.avg(Review.rating), func.count(Review.id)).where(
         Review.course_id == course_id
     )

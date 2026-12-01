@@ -13,7 +13,7 @@ Authorization: Bearer <access_token>
 ```
 
 - **Access tokens**: short-lived (`ACCESS_TOKEN_EXPIRE_MINUTES`, default `15` minutes), contain `sub` (user ID), `role`, `type: "access"`, `jti`, `iat`, `exp`.
-- **Refresh tokens**: longer-lived (`REFRESH_TOKEN_EXPIRE_DAYS`, default `7` days), contain `type: "refresh"`, accepted exclusively by `POST /api/v1/auth/refresh`.
+- **Refresh tokens**: longer-lived (`REFRESH_TOKEN_EXPIRE_DAYS`, default `7` days), contain `type: "refresh"`, accepted by `POST /api/v1/auth/refresh` (which rotates and revokes the previous refresh token) and `POST /api/v1/auth/logout` (which revokes the refresh token).
 - Public registration (`POST /api/v1/auth/register`) **always** assigns `role = "student"` server-side.
 
 ---
@@ -59,12 +59,12 @@ For `422` validation errors, `details.fields` lists each invalid field:
 | Status | Meaning |
 |---|---|
 | `200 OK` | Successful read, update, login, refresh, publish/unpublish/archive, reorder |
-| `201 Created` | Resource created (register, course, module, lesson, enrollment, lesson completion) |
-| `204 No Content` | Successful deletion or unenrollment / unmark completion |
-| `400 Bad Request` | Invalid state transition or business rule violation (e.g. enroll in draft course, invalid reorder IDs, admin self-deactivation) |
-| `401 Unauthorized` | Missing, malformed, wrong-type, or expired JWT, or invalid login credentials |
+| `201 Created` | Resource created (register, course, module, lesson, enrollment, lesson completion, review, certificate, quiz, question, option, quiz submission) |
+| `204 No Content` | Successful deletion, logout, unenrollment, or unmark completion |
+| `400 Bad Request` | Invalid state transition or business rule violation (e.g. enroll in draft course, invalid reorder IDs, admin self-deactivation, `EMPTY_QUIZ`, `NO_CORRECT_OPTION`, `MULTIPLE_CORRECT_OPTIONS`, `MINIMUM_OPTIONS_REQUIRED`, `MAX_ATTEMPTS_REACHED`, `COURSE_INCOMPLETE`) |
+| `401 Unauthorized` | Missing, malformed, wrong-type, revoked (`TOKEN_REVOKED`), or expired JWT, or invalid login credentials |
 | `403 Forbidden` | Authenticated user lacks required role, ownership, enrollment, or account is deactivated |
-| `404 Not Found` | Resource does not exist (or draft course hidden from non-owners) |
+| `404 Not Found` | Resource does not exist (or draft/archived course, unpublished quiz, or draft course reviews hidden from non-owners) |
 | `409 Conflict` | Uniqueness conflict (duplicate email, duplicate slug, already enrolled, already completed) |
 | `422 Unprocessable Content` | Schema or query parameter validation failure |
 | `429 Too Many Requests` | Rate limit exceeded on auth endpoints (includes `Retry-After` header) |
@@ -73,12 +73,12 @@ For `422` validation errors, `details.fields` lists each invalid field:
 
 ## 4. Pagination Format
 
-Every list endpoint accepts:
+Paginated list endpoints accept:
 
 - `page` (integer, `>= 1`, default `1`)
 - `per_page` (integer, `1..100`, default `20`)
 
-Responses follow:
+Paginated responses follow:
 
 ```json
 {
@@ -93,6 +93,8 @@ Responses follow:
   }
 }
 ```
+
+> Note: `GET /courses/{id}/modules`, `GET /modules/{id}/quizzes`, `GET /quizzes/{id}/submissions`, and `GET /users/me/certificates` return plain JSON arrays rather than `PaginatedResponse`.
 
 ---
 
@@ -109,6 +111,15 @@ Responses follow:
 | View full lesson content (`GET /lessons/{id}`) | No | Enrolled only | Yes | Enrolled only | Yes |
 | Mark lesson complete / view own progress | No | Enrolled only | Enrolled only | Enrolled only | Enrolled only |
 | View another student's progress | No | No | Yes | No | Yes |
+| View course reviews & rating summary | Published only | Published only | Yes | Published only | Yes |
+| Create review (`POST /courses/{id}/reviews`) | No | Enrolled only | No (own course blocked) | Enrolled only | Enrolled only |
+| Edit / delete review | No | Author only | Author only | Author only | Yes |
+| Claim course certificate (100% progress) | No | Enrolled only | Enrolled only | Enrolled only | Enrolled only |
+| Verify certificate (`GET /certificates/verify/{code}`) | Yes | Yes | Yes | Yes | Yes |
+| Manage quizzes, questions & options | No | No | Yes | No | Yes |
+| View quiz with answer keys (`is_correct`, `explanation`) | No | No | Yes | No (student view if enrolled) | Yes |
+| View & submit published quiz | No | Enrolled only | No (view only) | Enrolled only | Enrolled only |
+| View quiz submissions | No | Own only | All | Own only | All |
 | Manage / deactivate / delete users | No | No | No | No | Yes |
 
 ---

@@ -101,9 +101,10 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    application.add_middleware(SecurityHeadersMiddleware)
+    application.add_middleware(SecurityHeadersMiddleware, environment=cfg.ENVIRONMENT)
     application.add_middleware(RequestIDMiddleware)
-    application.add_middleware(SentryAgentMiddleware)
+    if cfg.SENTRY_DSN:
+        application.add_middleware(SentryAgentMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.CORS_ORIGINS,

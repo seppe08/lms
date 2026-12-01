@@ -3,16 +3,18 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.common.utils import StrippedStr
+
 
 # --- Options ---
 class QuestionOptionCreate(BaseModel):
-    option_text: str = Field(min_length=1, max_length=500)
+    option_text: StrippedStr = Field(min_length=1, max_length=500)
     is_correct: bool = Field(default=False)
-    position: int = Field(default=1, ge=1)
+    position: int | None = Field(default=None, ge=1)
 
 
 class QuestionOptionUpdate(BaseModel):
-    option_text: str | None = Field(default=None, min_length=1, max_length=500)
+    option_text: StrippedStr | None = Field(default=None, min_length=1, max_length=500)
     is_correct: bool | None = None
     position: int | None = Field(default=None, ge=1)
 
@@ -36,11 +38,11 @@ class QuestionOptionStudentRead(BaseModel):
 
 # --- Questions ---
 class QuizQuestionCreate(BaseModel):
-    question_text: str = Field(min_length=1)
+    question_text: StrippedStr = Field(min_length=1)
     question_type: Literal["multiple_choice", "multi_select", "true_false"] = "multiple_choice"
     points: int = Field(default=1, ge=1)
-    position: int = Field(default=1, ge=1)
-    explanation: str | None = None
+    position: int | None = Field(default=None, ge=1)
+    explanation: StrippedStr | None = None
     options: list[QuestionOptionCreate] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -56,11 +58,11 @@ class QuizQuestionCreate(BaseModel):
 
 
 class QuizQuestionUpdate(BaseModel):
-    question_text: str | None = Field(default=None, min_length=1)
+    question_text: StrippedStr | None = Field(default=None, min_length=1)
     question_type: Literal["multiple_choice", "multi_select", "true_false"] | None = None
     points: int | None = Field(default=None, ge=1)
     position: int | None = Field(default=None, ge=1)
-    explanation: str | None = None
+    explanation: StrippedStr | None = None
 
 
 class QuizQuestionRead(BaseModel):
@@ -90,17 +92,17 @@ class QuizQuestionStudentRead(BaseModel):
 
 # --- Quizzes ---
 class QuizCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    description: str | None = None
+    title: StrippedStr = Field(min_length=1, max_length=200)
+    description: StrippedStr | None = None
     passing_score: int = Field(default=70, ge=0, le=100)
     max_attempts: int | None = Field(default=None, ge=1)
-    position: int = Field(default=1, ge=1)
+    position: int | None = Field(default=None, ge=1)
     is_published: bool = Field(default=True)
 
 
 class QuizUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = None
+    title: StrippedStr | None = Field(default=None, min_length=1, max_length=200)
+    description: StrippedStr | None = None
     passing_score: int | None = Field(default=None, ge=0, le=100)
     max_attempts: int | None = Field(default=None, ge=1)
     position: int | None = Field(default=None, ge=1)
@@ -144,6 +146,15 @@ class AnswerSubmit(BaseModel):
 
 class QuizSubmitRequest(BaseModel):
     answers: list[AnswerSubmit] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_unique_question_ids(self) -> "QuizSubmitRequest":
+        seen: set[int] = set()
+        for ans in self.answers:
+            if ans.question_id in seen:
+                raise ValueError(f"Duplicate answer for question_id {ans.question_id}")
+            seen.add(ans.question_id)
+        return self
 
 
 class QuizAnswerRead(BaseModel):

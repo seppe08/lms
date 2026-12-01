@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.common.utils import StrippedStr
 from app.models.enums import UserRole
 
 
@@ -12,7 +13,7 @@ class UserUpdate(BaseModel):
         json_schema_extra={"example": {"full_name": "Ada Byron"}},
     )
 
-    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+    full_name: StrippedStr | None = Field(default=None, min_length=1, max_length=100)
 
 
 class AdminUserUpdate(BaseModel):
@@ -28,7 +29,7 @@ class AdminUserUpdate(BaseModel):
         }
     )
 
-    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+    full_name: StrippedStr | None = Field(default=None, min_length=1, max_length=100)
     role: UserRole | None = None
     is_active: bool | None = None
 

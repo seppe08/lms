@@ -1,7 +1,6 @@
 from fastapi import APIRouter, status
 
 from app.api.deps import CurrentUser, DbSession, InstructorOrAdminUser
-from app.models.enums import UserRole
 from app.schemas.quiz import (
     QuestionOptionCreate,
     QuestionOptionRead,
@@ -32,8 +31,10 @@ async def list_module_quizzes(
     db: DbSession,
     actor: CurrentUser,
 ) -> list[QuizRead | QuizStudentRead]:
-    quizzes = await quiz_service.list_module_quizzes(db, module_id=module_id, actor=actor)
-    if actor.role in (UserRole.INSTRUCTOR.value, UserRole.ADMIN.value):
+    quizzes, is_manager = await quiz_service.list_module_quizzes(
+        db, module_id=module_id, actor=actor
+    )
+    if is_manager:
         return [QuizRead.model_validate(q) for q in quizzes]
     return [QuizStudentRead.model_validate(q) for q in quizzes]
 
@@ -220,8 +221,8 @@ async def get_quiz(
     db: DbSession,
     actor: CurrentUser,
 ) -> QuizRead | QuizStudentRead:
-    quiz = await quiz_service.get_quiz(db, quiz_id=quiz_id, actor=actor)
-    if actor.role in (UserRole.INSTRUCTOR.value, UserRole.ADMIN.value):
+    quiz, is_manager = await quiz_service.get_quiz(db, quiz_id=quiz_id, actor=actor)
+    if is_manager:
         return QuizRead.model_validate(quiz)
     return QuizStudentRead.model_validate(quiz)
 
