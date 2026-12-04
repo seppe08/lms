@@ -86,12 +86,15 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --python 3.12
 
-      - name: Verify Alembic migrations lifecycle (upgrade -> downgrade -> upgrade -> check)
+      - name: Verify Alembic migrations lifecycle (upgrade -> downgrade -> upgrade)
         run: |
           uv run alembic upgrade head
           uv run alembic downgrade base
           uv run alembic upgrade head
-          uv run alembic check
+
+      - name: Verify no pending migrations (alembic check with SQLite)
+        run: |
+          DATABASE_URL=sqlite:///./test.db uv run alembic check
 
       - name: Run pytest with test coverage gate
         run: |
