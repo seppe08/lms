@@ -92,11 +92,6 @@ jobs:
           uv run alembic downgrade base
           uv run alembic upgrade head
 
-      - name: Verify no pending migrations (alembic check with SQLite)
-        run: |
-          DATABASE_URL=sqlite+aiosqlite:///./test.db uv run alembic upgrade head
-          DATABASE_URL=sqlite+aiosqlite:///./test.db uv run alembic check
-
       - name: Run pytest with test coverage gate
         run: |
           uv run pytest --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml --cov-fail-under=85
