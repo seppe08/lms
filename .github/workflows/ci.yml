@@ -94,7 +94,7 @@ jobs:
 
       - name: Verify no pending migrations (alembic check with SQLite)
         run: |
-          DATABASE_URL=sqlite:///./test.db uv run alembic check
+          DATABASE_URL=sqlite+aiosqlite:///./test.db uv run alembic check
 
       - name: Run pytest with test coverage gate
         run: |
