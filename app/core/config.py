@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,21 +26,6 @@ class Settings(BaseSettings):
     TRUST_PROXY_HEADERS: bool = False
     AUTH_RATE_LIMIT_REQUESTS: int = Field(default=10, ge=1)
     AUTH_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1)
-
-    SENTRY_DSN: str | None = None
-    # Fraction of traces sent to Sentry (0.0 disables new traces, 1.0 captures all).
-    SENTRY_TRACES_SAMPLE_RATE: float = Field(default=0.1, ge=0.0, le=1.0)
-    SENTRY_CAPTURE_LOGS: bool = True
-    # Agent Tracing needs prompts/responses to build the conversation transcript.
-    SENTRY_AI_CAPTURE_INPUTS: bool = True
-    SENTRY_AI_CAPTURE_OUTPUTS: bool = True
-
-    @field_validator("SENTRY_DSN", mode="before")
-    @classmethod
-    def normalize_sentry_dsn(cls, v: str | None) -> str | None:
-        if v is None or (isinstance(v, str) and not v.strip()):
-            return None
-        return v
 
     @model_validator(mode="after")
     def validate_production_settings(self) -> "Settings":

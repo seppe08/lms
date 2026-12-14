@@ -7,7 +7,6 @@ os.environ["SECRET_KEY"] = "test-secret-key-for-lms-api-minimum-32-chars"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-for-lms-api-minimum-32-chars"
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["CORS_ORIGINS"] = '["http://localhost:3000"]'
-os.environ["SENTRY_DSN"] = ""
 
 from collections.abc import AsyncGenerator
 

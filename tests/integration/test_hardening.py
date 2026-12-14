@@ -62,27 +62,6 @@ async def test_x_forwarded_for_ignored_when_trust_proxy_false(
     assert r2.status_code == 429
 
 
-async def test_sentry_debug_disabled_in_production() -> None:
-    from httpx import ASGITransport
-
-    from app.core.config import Settings
-    from app.main import create_app
-
-    prod_app = create_app(
-        Settings(
-            _env_file=None,  # type: ignore[call-arg]
-            ENVIRONMENT="production",
-            DEBUG=False,
-            DATABASE_URL="sqlite+aiosqlite:///:memory:",
-            SECRET_KEY="a" * 32,
-            JWT_SECRET_KEY="b" * 32,
-        )
-    )
-    async with AsyncClient(transport=ASGITransport(app=prod_app), base_url="http://test") as ac:
-        resp = await ac.get("/sentry-debug")
-    assert resp.status_code == 404
-
-
 async def test_health_v1_checks_database(client: AsyncClient) -> None:
     resp = await client.get("/api/v1/health")
     assert resp.status_code == 200

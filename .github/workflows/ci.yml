@@ -67,7 +67,6 @@ jobs:
       SECRET_KEY: ci-secret-key-minimum-32-characters-long
       JWT_SECRET_KEY: ci-jwt-secret-key-minimum-32-characters-long
       RATE_LIMIT_ENABLED: "false"
-      SENTRY_DSN: ""
 
     steps:
       - name: Checkout repository
@@ -147,5 +146,3 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:18000/health | grep -q '"status":"ok"'
-          STATUS_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18000/sentry-debug)
-          test "$STATUS_CODE" = "404"

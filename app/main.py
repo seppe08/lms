@@ -9,7 +9,6 @@ from app.common.errors import register_exception_handlers
 from app.common.middleware import (
     RequestIDMiddleware,
     SecurityHeadersMiddleware,
-    SentryAgentMiddleware,
 )
 from app.core.config import Settings, settings
 from app.core.logging import configure_logging
@@ -67,27 +66,6 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     cfg = app_settings or settings
     configure_logging(cfg.LOG_LEVEL)
 
-    if cfg.SENTRY_DSN:
-        import sentry_sdk
-        from sentry_sdk.integrations.logging import LoggingIntegration
-
-        sentry_sdk.init(
-            dsn=cfg.SENTRY_DSN,
-            environment=cfg.ENVIRONMENT,
-            traces_sample_rate=cfg.SENTRY_TRACES_SAMPLE_RATE,
-            # Agent Tracing transcripts need prompts and responses. In SDK 2.x
-            # gen_ai content is off by default unless data_collection is set.
-            data_collection={
-                "gen_ai": {
-                    "inputs": cfg.SENTRY_AI_CAPTURE_INPUTS,
-                    "outputs": cfg.SENTRY_AI_CAPTURE_OUTPUTS,
-                }
-            },
-            integrations=(
-                [LoggingIntegration(capture_sentry_logs=True)] if cfg.SENTRY_CAPTURE_LOGS else []
-            ),
-        )
-
     application = FastAPI(
         title=cfg.PROJECT_NAME,
         version="1.0.0",
@@ -103,7 +81,6 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
 
     application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(RequestIDMiddleware)
-    application.add_middleware(SentryAgentMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.CORS_ORIGINS,
@@ -113,7 +90,6 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
             "Authorization",
             "Content-Type",
             "X-Request-ID",
-            "X-Sentry-Conversation-ID",
         ],
     )
 
@@ -127,12 +103,6 @@ def create_app(app_settings: Settings | None = None) -> FastAPI:
     @application.get("/health", tags=["health"], summary="Root health check")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
-
-    if cfg.DEBUG or cfg.ENVIRONMENT in ("local", "development"):
-
-        @application.get("/sentry-debug", tags=["health"], summary="Sentry health check")
-        async def trigger_error():
-            division_by_zero = 1 / 0  # noqa: F841
 
     return application
 
