@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ status_code }} &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-center py-12">
+  <div class="card w-full max-w-lg bg-base-100 shadow-md border border-base-300">
+    <div class="card-body items-center text-center gap-4">
+      <span class="badge badge-error badge-soft badge-lg font-mono">HTTP {{ status_code }}</span>
+      <h1 class="text-xl font-bold">Something went wrong</h1>
+      <p class="text-sm text-base-content/70">{{ message }}</p>
+      {% if code %}
+      <p class="text-xs font-mono text-base-content/50">Code: {{ code }}</p>
+      {% endif %}
+      <div class="card-actions mt-2">
+        <a href="/" class="btn btn-primary btn-sm">Back to home</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

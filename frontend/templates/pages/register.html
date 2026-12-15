@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-center py-8">
+  <div class="card w-full max-w-md bg-base-100 shadow-lg border border-base-300">
+    <div class="card-body gap-5">
+      <div class="text-center space-y-1">
+        <h1 class="text-2xl font-bold tracking-tight">Create an account</h1>
+        <p class="text-sm text-base-content/70">Register as a student to start learning</p>
+      </div>
+
+      <div id="register-feedback" class="empty:hidden">
+        {% if error %}
+          {% set alert_type = "error" %}
+          {% set message = error %}
+          {% include "partials/alert.html" %}
+        {% endif %}
+      </div>
+
+      <form
+        action="/register"
+        method="post"
+        hx-post="/register"
+        hx-target="#register-feedback"
+        hx-swap="innerHTML"
+        hx-indicator="#register-spinner"
+        class="space-y-4"
+      >
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Full name</legend>
+          <input
+            type="text"
+            name="full_name"
+            value="{{ full_name }}"
+            placeholder="Ada Lovelace"
+            class="input input-bordered w-full"
+            maxlength="100"
+            autocomplete="name"
+          />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Email address</legend>
+          <input
+            type="email"
+            name="email"
+            value="{{ email }}"
+            placeholder="ada@example.com"
+            class="input input-bordered w-full"
+            required
+            autocomplete="email"
+          />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Password</legend>
+          <input
+            type="password"
+            name="password"
+            placeholder="At least 8 characters"
+            class="input input-bordered w-full"
+            minlength="8"
+            required
+            autocomplete="new-password"
+          />
+          <p class="fieldset-label text-xs text-base-content/60">
+            Must be at least 8 characters with uppercase, lowercase, and a digit.
+          </p>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary w-full gap-2">
+          <span>Create account</span>
+          <span id="register-spinner" class="loading loading-spinner loading-xs htmx-indicator"></span>
+        </button>
+      </form>
+
+      <div class="text-center text-sm text-base-content/70">
+        Already have an account?
+        <a href="/login" class="link link-primary font-medium">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

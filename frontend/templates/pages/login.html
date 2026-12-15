@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-center py-8">
+  <div class="card w-full max-w-md bg-base-100 shadow-lg border border-base-300">
+    <div class="card-body gap-5">
+      <div class="text-center space-y-1">
+        <h1 class="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <p class="text-sm text-base-content/70">Sign in to your LMS account</p>
+      </div>
+
+      <div id="login-feedback" class="empty:hidden">
+        {% if error %}
+          {% set alert_type = "error" %}
+          {% set message = error %}
+          {% include "partials/alert.html" %}
+        {% endif %}
+      </div>
+
+      <form
+        action="/login"
+        method="post"
+        hx-post="/login"
+        hx-target="#login-feedback"
+        hx-swap="innerHTML"
+        hx-indicator="#login-spinner"
+        class="space-y-4"
+      >
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Email address</legend>
+          <input
+            type="email"
+            name="email"
+            value="{{ email }}"
+            placeholder="you@example.com"
+            class="input input-bordered w-full"
+            required
+            autocomplete="email"
+          />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Password</legend>
+          <input
+            type="password"
+            name="password"
+            placeholder="••••••••"
+            class="input input-bordered w-full"
+            required
+            autocomplete="current-password"
+          />
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary w-full gap-2">
+          <span>Sign in</span>
+          <span id="login-spinner" class="loading loading-spinner loading-xs htmx-indicator"></span>
+        </button>
+      </form>
+
+      <div class="divider text-xs text-base-content/50 my-1">New to LMS Portal?</div>
+
+      <a href="/register" class="btn btn-outline btn-sm w-full">
+        Create a student account
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
