@@ -1,0 +1,51 @@
+{% if courses %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+  {% for course in courses %}
+  <article class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md transition-shadow">
+    <div class="card-body justify-between gap-4">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="badge badge-xs badge-soft badge-success uppercase">{{ course.status }}</span>
+          {% if course.instructor %}
+          <span class="text-xs text-base-content/60 truncate">
+            {{ course.instructor.full_name or course.instructor.email }}
+          </span>
+          {% endif %}
+        </div>
+        <h2 class="card-title text-lg leading-snug">
+          <a href="/courses/{{ course.id }}" class="hover:text-primary transition-colors">
+            {{ course.title }}
+          </a>
+        </h2>
+        <p class="text-sm text-base-content/70 line-clamp-3">
+          {{ course.description or "No description provided yet." }}
+        </p>
+      </div>
+
+      <div class="card-actions justify-end pt-2 border-t border-base-200">
+        <a href="/courses/{{ course.id }}" class="btn btn-primary btn-sm">View Course</a>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+{% set hx_target = "#course-catalog-results" %}
+{% include "partials/pagination.html" %}
+{% else %}
+<div class="card bg-base-100 border border-base-300">
+  <div class="card-body items-center text-center py-12">
+    <h2 class="text-lg font-semibold">No courses found</h2>
+    <p class="text-sm text-base-content/70">
+      {% if search %}
+        No published courses match "{{ search }}".
+      {% else %}
+        No published courses are available right now.
+      {% endif %}
+    </p>
+    {% if search %}
+    <a href="/courses" class="btn btn-outline btn-sm mt-2">Clear search</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

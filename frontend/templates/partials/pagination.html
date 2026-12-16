@@ -1,0 +1,48 @@
+{% if meta and meta.total_pages > 1 %}
+<div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4">
+  <p class="text-xs text-base-content/60">
+    Page <span class="font-semibold">{{ meta.page }}</span> of
+    <span class="font-semibold">{{ meta.total_pages }}</span>
+    ({{ meta.total }} total)
+  </p>
+  <div class="join">
+    {% set prev_page = meta.page - 1 %}
+    {% set next_page = meta.page + 1 %}
+    {% set sep = "&" if "?" in base_url else "?" %}
+
+    {% if meta.has_prev %}
+    <a
+      href="{{ base_url }}{{ sep }}page={{ prev_page }}"
+      {% if hx_target %}
+      hx-get="{{ base_url }}{{ sep }}page={{ prev_page }}"
+      hx-target="{{ hx_target }}"
+      hx-push-url="true"
+      {% endif %}
+      class="join-item btn btn-sm"
+    >
+      &laquo; Prev
+    </a>
+    {% else %}
+    <button type="button" class="join-item btn btn-sm btn-disabled" disabled>&laquo; Prev</button>
+    {% endif %}
+
+    <span class="join-item btn btn-sm btn-active pointer-events-none">{{ meta.page }}</span>
+
+    {% if meta.has_next %}
+    <a
+      href="{{ base_url }}{{ sep }}page={{ next_page }}"
+      {% if hx_target %}
+      hx-get="{{ base_url }}{{ sep }}page={{ next_page }}"
+      hx-target="{{ hx_target }}"
+      hx-push-url="true"
+      {% endif %}
+      class="join-item btn btn-sm"
+    >
+      Next &raquo;
+    </a>
+    {% else %}
+    <button type="button" class="join-item btn btn-sm btn-disabled" disabled>Next &raquo;</button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

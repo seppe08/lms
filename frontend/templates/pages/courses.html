@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Courses &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Course Catalog</h1>
+      <p class="text-sm text-base-content/70 mt-1">
+        Browse published courses and start learning at your own pace.
+      </p>
+    </div>
+
+    <form
+      action="/courses"
+      method="get"
+      hx-get="/courses"
+      hx-target="#course-catalog-results"
+      hx-push-url="true"
+      hx-trigger="submit, keyup changed delay:300ms from:find input"
+      class="join w-full sm:w-80"
+    >
+      <input
+        type="search"
+        name="search"
+        value="{{ search }}"
+        placeholder="Search courses..."
+        class="input input-bordered input-sm join-item w-full"
+        aria-label="Search courses"
+      />
+      <button type="submit" class="btn btn-primary btn-sm join-item">Search</button>
+    </form>
+  </div>
+
+  <div id="course-catalog-results">
+    {% include "partials/course_grid.html" %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}{{ lesson.title }} &mdash; {{ course.title }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="breadcrumbs text-sm text-base-content/70">
+      <ul>
+        <li><a href="/courses/{{ course.id }}">{{ course.title }}</a></li>
+        <li class="font-medium text-base-content">{{ lesson.title }}</li>
+      </ul>
+    </div>
+    <a href="/courses/{{ course.id }}" class="btn btn-ghost btn-xs">&larr; Course Overview</a>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Sidebar Syllabus -->
+    <aside class="lg:col-span-4 space-y-4">
+      <div id="lesson-completion-control">
+        {% set course_id = course.id %}
+        {% set lesson_id = lesson.id %}
+        {% include "partials/lesson_completion_control.html" %}
+      </div>
+
+      <div class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body p-4 space-y-3">
+          <h2 class="font-bold text-sm uppercase tracking-wide text-base-content/70">
+            Course Syllabus
+          </h2>
+          {% for module in course.modules %}
+          <div class="space-y-1.5">
+            <p class="text-xs font-semibold text-base-content/80">
+              Module {{ module.position }}: {{ module.title }}
+            </p>
+            <ul class="menu menu-xs bg-base-200/50 rounded-box p-1 gap-0.5">
+              {% for item in module.lessons %}
+              <li>
+                <a
+                  href="/learn/courses/{{ course.id }}/lessons/{{ item.id }}"
+                  class="{% if item.id == lesson.id %}active font-semibold{% endif %} justify-between"
+                >
+                  <span class="truncate">{{ item.position }}. {{ item.title }}</span>
+                  {% if item.id in completed_ids %}
+                  <span class="badge badge-xs badge-success">✓</span>
+                  {% endif %}
+                </a>
+              </li>
+              {% endfor %}
+
+              {% set quizzes = module_quizzes.get(module.id, []) %}
+              {% for quiz in quizzes %}
+              <li>
+                <a href="/quizzes/{{ quiz.id }}" class="text-primary justify-between">
+                  <span class="truncate">Quiz: {{ quiz.title }}</span>
+                  <span class="badge badge-xs badge-primary badge-soft">Quiz</span>
+                </a>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Lesson Content -->
+    <section class="lg:col-span-8 space-y-4">
+      <div class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-base-200">
+            <div>
+              <span class="badge badge-xs badge-outline uppercase mb-1">{{ lesson.content_type }}</span>
+              <h1 class="text-2xl font-bold">{{ lesson.title }}</h1>
+            </div>
+            {% if lesson.duration_minutes %}
+            <span class="badge badge-ghost">{{ lesson.duration_minutes }} min</span>
+            {% endif %}
+          </div>
+
+          {% if lesson.content_type == "video" and lesson.content_url %}
+          <div class="space-y-3">
+            <div class="alert alert-info alert-soft text-sm">
+              <span>External Video Resource:</span>
+              <a
+                href="{{ lesson.content_url }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link link-primary font-mono break-all"
+              >
+                {{ lesson.content_url }}
+              </a>
+            </div>
+            {% if lesson.content %}
+            <div class="prose max-w-none whitespace-pre-line text-sm leading-relaxed">
+              {{ lesson.content }}
+            </div>
+            {% endif %}
+          </div>
+          {% elif lesson.content_type == "link" and lesson.content_url %}
+          <div class="space-y-3">
+            <a
+              href="{{ lesson.content_url }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-outline"
+            >
+              Open External Resource &nearr;
+            </a>
+            {% if lesson.content %}
+            <div class="whitespace-pre-line text-sm leading-relaxed text-base-content/85">
+              {{ lesson.content }}
+            </div>
+            {% endif %}
+          </div>
+          {% else %}
+          <div class="whitespace-pre-line text-base leading-relaxed text-base-content/90">
+            {{ lesson.content or "No content available for this lesson." }}
+          </div>
+          {% endif %}
+
+          <!-- Prev / Next Navigation -->
+          <div class="flex items-center justify-between pt-4 border-t border-base-200">
+            {% if prev_lesson %}
+            <a
+              href="/learn/courses/{{ course.id }}/lessons/{{ prev_lesson.id }}"
+              class="btn btn-outline btn-sm"
+            >
+              &larr; Previous
+            </a>
+            {% else %}
+            <span></span>
+            {% endif %}
+
+            {% if next_lesson %}
+            <a
+              href="/learn/courses/{{ course.id }}/lessons/{{ next_lesson.id }}"
+              class="btn btn-primary btn-sm"
+            >
+              Next Lesson &rarr;
+            </a>
+            {% else %}
+            <a href="/courses/{{ course.id }}" class="btn btn-outline btn-sm">
+              Back to Course
+            </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

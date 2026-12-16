@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}{{ course.title }} &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+  <div class="breadcrumbs text-sm text-base-content/70">
+    <ul>
+      <li><a href="/courses">Courses</a></li>
+      <li class="font-medium text-base-content">{{ course.title }}</li>
+    </ul>
+  </div>
+
+  <!-- Course Hero -->
+  <section class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-5 lg:flex-row lg:items-start lg:justify-between">
+      <div class="space-y-3 max-w-2xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge badge-soft badge-primary uppercase">{{ course.status }}</span>
+          {% if rating_summary.review_count > 0 %}
+          <span class="badge badge-soft badge-warning gap-1">
+            ★ {{ "%.1f"|format(rating_summary.average_rating) }} ({{ rating_summary.review_count }})
+          </span>
+          {% else %}
+          <span class="badge badge-ghost">No reviews yet</span>
+          {% endif %}
+          <span class="badge badge-ghost">{{ course.modules|length }} modules</span>
+          <span class="badge badge-ghost">{{ total_lessons }} lessons</span>
+        </div>
+
+        <h1 class="text-3xl font-bold tracking-tight">{{ course.title }}</h1>
+
+        <p class="text-base-content/80 whitespace-pre-line">
+          {{ course.description or "No description provided." }}
+        </p>
+
+        {% if course.instructor %}
+        <p class="text-sm text-base-content/70">
+          Instructor:
+          <span class="font-semibold text-base-content">
+            {{ course.instructor.full_name or course.instructor.email }}
+          </span>
+        </p>
+        {% endif %}
+      </div>
+
+      <div class="card bg-base-200/70 border border-base-300 w-full lg:w-72 shrink-0">
+        <div class="card-body gap-3">
+          {% if is_enrolled %}
+            {% if progress %}
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-medium">
+                <span>Your Progress</span>
+                <span>{{ "%.0f"|format(progress.completion_percentage) }}%</span>
+              </div>
+              <progress
+                class="progress progress-primary w-full"
+                value="{{ progress.completion_percentage }}"
+                max="100"
+              ></progress>
+              <p class="text-xs text-base-content/60">
+                {{ progress.completed_lessons }} of {{ progress.total_lessons }} lessons completed
+              </p>
+            </div>
+            {% endif %}
+
+            <a href="/learn/courses/{{ course.id }}" class="btn btn-primary w-full">
+              Continue Learning
+            </a>
+
+            {% if progress and progress.completion_percentage >= 100 %}
+            <form action="/courses/{{ course.id }}/certificate" method="post">
+              <button type="submit" class="btn btn-success btn-soft w-full">
+                Claim Certificate
+              </button>
+            </form>
+            {% endif %}
+
+            <form hx-post="/courses/{{ course.id }}/unenroll" hx-swap="none">
+              <button type="submit" class="btn btn-ghost btn-xs text-error w-full">
+                Unenroll from course
+              </button>
+            </form>
+          {% elif user %}
+            <form hx-post="/courses/{{ course.id }}/enroll" hx-swap="none">
+              <button type="submit" class="btn btn-primary w-full">Enroll Now</button>
+            </form>
+            <p class="text-xs text-base-content/60 text-center">
+              Instant access to all lessons and quizzes.
+            </p>
+          {% else %}
+            <a href="/login" class="btn btn-primary w-full">Sign in to Enroll</a>
+            <a href="/register" class="btn btn-outline btn-sm w-full">Create Student Account</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Syllabus Outline -->
+  <section class="space-y-3">
+    <h2 class="text-xl font-bold">Course Syllabus</h2>
+    {% if course.modules %}
+    <div class="space-y-3">
+      {% for module in course.modules %}
+      <div class="collapse collapse-arrow bg-base-100 border border-base-300">
+        <input type="checkbox" {% if loop.first %}checked{% endif %} />
+        <div class="collapse-title font-semibold flex items-center justify-between pr-10">
+          <span>Module {{ module.position }}: {{ module.title }}</span>
+          <span class="badge badge-sm badge-ghost">{{ module.lessons|length }} lessons</span>
+        </div>
+        <div class="collapse-content">
+          {% if module.lessons %}
+          <ul class="divide-y divide-base-200">
+            {% for lesson in module.lessons %}
+            <li class="py-2.5 flex items-center justify-between gap-4 text-sm">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="badge badge-xs badge-outline uppercase">{{ lesson.content_type }}</span>
+                {% if is_enrolled or (user and user.role in ("instructor", "admin")) %}
+                <a
+                  href="/learn/courses/{{ course.id }}/lessons/{{ lesson.id }}"
+                  class="hover:text-primary font-medium truncate"
+                >
+                  {{ lesson.position }}. {{ lesson.title }}
+                </a>
+                {% else %}
+                <span class="truncate">{{ lesson.position }}. {{ lesson.title }}</span>
+                {% endif %}
+              </div>
+              {% if lesson.duration_minutes %}
+              <span class="text-xs text-base-content/60 shrink-0">{{ lesson.duration_minutes }} min</span>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-sm text-base-content/60">No lessons in this module yet.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body text-sm text-base-content/70">
+        Syllabus modules have not been added yet.
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Reviews -->
+  <section id="reviews-section">
+    {% include "partials/reviews_section.html" %}
+  </section>
+</div>
+{% endblock %}

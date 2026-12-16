@@ -1,0 +1,48 @@
+<div class="card bg-base-100 border border-base-300 shadow-sm">
+  <div class="card-body p-4 gap-3">
+    <div class="space-y-1">
+      <div class="flex justify-between text-xs font-medium">
+        <span>Course Progress</span>
+        <span>{{ "%.0f"|format(progress.completion_percentage | default(0)) }}%</span>
+      </div>
+      <progress
+        class="progress progress-primary w-full"
+        value="{{ progress.completion_percentage | default(0) }}"
+        max="100"
+      ></progress>
+      <p class="text-xs text-base-content/60">
+        {{ progress.completed_lessons | default(0) }} of {{ progress.total_lessons | default(0) }} lessons completed
+      </p>
+    </div>
+
+    {% if is_completed %}
+    <form
+      hx-post="/learn/courses/{{ course_id }}/lessons/{{ lesson_id }}/uncomplete"
+      hx-target="#lesson-completion-control"
+      hx-swap="innerHTML"
+    >
+      <button type="submit" class="btn btn-success btn-soft btn-sm w-full">
+        ✓ Completed (Undo)
+      </button>
+    </form>
+    {% else %}
+    <form
+      hx-post="/learn/courses/{{ course_id }}/lessons/{{ lesson_id }}/complete"
+      hx-target="#lesson-completion-control"
+      hx-swap="innerHTML"
+    >
+      <button type="submit" class="btn btn-primary btn-sm w-full">
+        Mark Lesson Complete
+      </button>
+    </form>
+    {% endif %}
+
+    {% if progress and progress.completion_percentage >= 100 %}
+    <form action="/courses/{{ course_id }}/certificate" method="post">
+      <button type="submit" class="btn btn-success btn-sm w-full">
+        Claim Certificate
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
