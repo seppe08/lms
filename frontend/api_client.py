@@ -166,8 +166,26 @@ def get_templates(request: Request) -> Jinja2Templates:
 
 
 def get_access_token(request: Request) -> str | None:
-    """Extract the JWT access token from the HttpOnly cookie."""
+    """Extract the JWT access token from refreshed state or the HttpOnly cookie."""
+    refreshed = getattr(request.state, "refreshed_tokens", None)
+    if isinstance(refreshed, dict) and refreshed.get("access_token"):
+        return str(refreshed["access_token"])
     return request.cookies.get(settings.ACCESS_TOKEN_COOKIE_NAME)
+
+
+def get_refresh_token(request: Request) -> str | None:
+    """Extract the JWT refresh token from refreshed state or the HttpOnly cookie."""
+    refreshed = getattr(request.state, "refreshed_tokens", None)
+    if isinstance(refreshed, dict) and refreshed.get("refresh_token"):
+        return str(refreshed["refresh_token"])
+    return request.cookies.get(settings.REFRESH_TOKEN_COOKIE_NAME)
+
+
+def has_role(user: dict[str, Any] | None, *roles: str) -> bool:
+    """Return True when user is present and has one of the specified roles."""
+    if not user:
+        return False
+    return str(user.get("role", "")).lower() in {r.lower() for r in roles}
 
 
 def is_htmx_request(request: Request) -> bool:
@@ -240,8 +258,27 @@ def render_alert_partial(
     )
 
 
+async def try_refresh_tokens(request: Request, api: APIClient) -> str | None:
+    """Attempt to exchange the refresh token cookie for a fresh token pair."""
+    refresh_token = get_refresh_token(request)
+    if not refresh_token:
+        return None
+    try:
+        tokens = await api.post_json(
+            "/api/v1/auth/refresh",
+            json={"refresh_token": refresh_token},
+        )
+    except BackendAPIError:
+        return None
+
+    if isinstance(tokens, dict) and tokens.get("access_token") and tokens.get("refresh_token"):
+        request.state.refreshed_tokens = tokens
+        return str(tokens["access_token"])
+    return None
+
+
 async def fetch_current_user(request: Request, api: APIClient) -> dict[str, Any] | None:
-    """Fetch the authenticated user profile from backend /api/v1/users/me, or None."""
+    """Fetch the authenticated user profile from backend /api/v1/users/me, refreshing on 401."""
     token = get_access_token(request)
     if not token:
         return None
@@ -249,6 +286,40 @@ async def fetch_current_user(request: Request, api: APIClient) -> dict[str, Any]
         user = await api.get_json("/api/v1/users/me", token=token)
         return user if isinstance(user, dict) else None
     except BackendAPIError as exc:
-        if exc.status_code == 401:
+        if exc.status_code != 401:
+            raise
+        new_token = await try_refresh_tokens(request, api)
+        if not new_token:
             return None
-        raise
+        try:
+            user = await api.get_json("/api/v1/users/me", token=new_token)
+            return user if isinstance(user, dict) else None
+        except BackendAPIError as retry_exc:
+            if retry_exc.status_code == 401:
+                return None
+            raise
+
+
+async def require_current_user(request: Request, api: APIClient) -> tuple[dict[str, Any], str]:
+    """Return (user, access_token) or raise BackendAPIError(401) to trigger login redirect."""
+    user = await fetch_current_user(request, api)
+    token = get_access_token(request)
+    if not user or not token:
+        raise BackendAPIError(status_code=401, message="Authentication required.", code="UNAUTHORIZED")
+    return user, token
+
+
+async def require_roles(
+    request: Request,
+    api: APIClient,
+    *roles: str,
+) -> tuple[dict[str, Any], str]:
+    """Ensure the authenticated user holds one of the allowed roles."""
+    user, token = await require_current_user(request, api)
+    if not has_role(user, *roles):
+        raise BackendAPIError(
+            status_code=403,
+            message="You do not have permission to access this page.",
+            code="FORBIDDEN",
+        )
+    return user, token

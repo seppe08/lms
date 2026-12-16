@@ -2,20 +2,26 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from api_client import (
-    APIClient,
     BackendAPIError,
-    fetch_current_user,
     get_templates,
     is_htmx_request,
     redirect_to_login,
     render_alert_partial,
+    set_auth_cookies,
 )
 from config import BASE_DIR, settings
+from routes.admin import router as admin_router
 from routes.auth import router as auth_router
+from routes.certificates import router as certificates_router
+from routes.courses import router as courses_router
+from routes.dashboard import router as dashboard_router
+from routes.learning import router as learning_router
+from routes.profile import router as profile_router
+from routes.quizzes import router as quizzes_router
+from routes.studio import router as studio_router
 
 
 @asynccontextmanager
@@ -36,6 +42,18 @@ def create_app() -> FastAPI:
     )
 
     app.state.templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+    @app.middleware("http")
+    async def persist_refreshed_auth_cookies(request: Request, call_next) -> Response:
+        response: Response = await call_next(request)
+        refreshed = getattr(request.state, "refreshed_tokens", None)
+        if isinstance(refreshed, dict) and refreshed.get("access_token") and refreshed.get("refresh_token"):
+            set_auth_cookies(
+                response,
+                access_token=str(refreshed["access_token"]),
+                refresh_token=str(refreshed["refresh_token"]),
+            )
+        return response
 
     @app.exception_handler(BackendAPIError)
     async def backend_api_error_handler(
@@ -68,21 +86,15 @@ def create_app() -> FastAPI:
             status_code=exc.status_code,
         )
 
+    app.include_router(dashboard_router)
     app.include_router(auth_router)
-
-    @app.get("/")
-    async def home(request: Request) -> Response:
-        api = APIClient(request.app.state.http_client)
-        user = await fetch_current_user(request, api)
-        if not user:
-            return RedirectResponse(url="/login", status_code=303)
-
-        templates = get_templates(request)
-        return templates.TemplateResponse(
-            request=request,
-            name="pages/home.html",
-            context={"user": user},
-        )
+    app.include_router(profile_router)
+    app.include_router(courses_router)
+    app.include_router(learning_router)
+    app.include_router(quizzes_router)
+    app.include_router(certificates_router)
+    app.include_router(studio_router)
+    app.include_router(admin_router)
 
     return app
 

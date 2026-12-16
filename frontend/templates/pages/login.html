@@ -59,6 +59,26 @@
         </button>
       </form>
 
+      <div class="divider text-xs text-base-content/50 my-1">One-Click Demo Accounts</div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <form action="/login" method="post">
+          <input type="hidden" name="email" value="student@lms.dev" />
+          <input type="hidden" name="password" value="Password123!" />
+          <button type="submit" class="btn btn-soft btn-primary btn-xs w-full">Student</button>
+        </form>
+        <form action="/login" method="post">
+          <input type="hidden" name="email" value="ada@lms.dev" />
+          <input type="hidden" name="password" value="Password123!" />
+          <button type="submit" class="btn btn-soft btn-secondary btn-xs w-full">Instructor</button>
+        </form>
+        <form action="/login" method="post">
+          <input type="hidden" name="email" value="admin@lms.dev" />
+          <input type="hidden" name="password" value="Password123!" />
+          <button type="submit" class="btn btn-soft btn-accent btn-xs w-full">Admin</button>
+        </form>
+      </div>
+
       <div class="divider text-xs text-base-content/50 my-1">New to LMS Portal?</div>
 
       <a href="/register" class="btn btn-outline btn-sm w-full">
