@@ -1,0 +1,91 @@
+<div class="space-y-4">
+  {% if error %}
+    {% set alert_type = "error" %}
+    {% set message = error %}
+    {% include "partials/alert.html" %}
+  {% endif %}
+
+  {% if users %}
+  <div class="overflow-x-auto bg-base-100 border border-base-300 rounded-box shadow-sm">
+    <table class="table table-sm">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="font-mono text-xs">{{ u.id }}</td>
+          <td class="font-medium">{{ u.full_name or "—" }}</td>
+          <td class="font-mono text-xs">{{ u.email }}</td>
+          <td>
+            <form
+              hx-post="/admin/users/{{ u.id }}/role"
+              hx-target="#admin-users-table"
+              hx-swap="innerHTML"
+              class="flex items-center gap-1"
+            >
+              <select name="role" class="select select-bordered select-xs" {% if u.id == user.id %}disabled{% endif %}>
+                <option value="student" {% if u.role == "student" %}selected{% endif %}>student</option>
+                <option value="instructor" {% if u.role == "instructor" %}selected{% endif %}>instructor</option>
+                <option value="admin" {% if u.role == "admin" %}selected{% endif %}>admin</option>
+              </select>
+              {% if u.id != user.id %}
+              <button type="submit" class="btn btn-ghost btn-xs">Save</button>
+              {% endif %}
+            </form>
+          </td>
+          <td>
+            {% if u.is_active %}
+            <span class="badge badge-xs badge-success">Active</span>
+            {% else %}
+            <span class="badge badge-xs badge-error badge-soft">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-right">
+            {% if u.id != user.id %}
+            <div class="inline-flex gap-1">
+              <form
+                hx-post="/admin/users/{{ u.id }}/toggle-active"
+                hx-target="#admin-users-table"
+                hx-swap="innerHTML"
+              >
+                <input type="hidden" name="action" value="{{ 'deactivate' if u.is_active else 'activate' }}" />
+                <button type="submit" class="btn btn-outline btn-xs">
+                  {{ "Deactivate" if u.is_active else "Activate" }}
+                </button>
+              </form>
+              <form
+                hx-post="/admin/users/{{ u.id }}/delete"
+                hx-target="#admin-users-table"
+                hx-swap="innerHTML"
+              >
+                <button type="submit" class="btn btn-ghost btn-xs text-error">Delete</button>
+              </form>
+            </div>
+            {% else %}
+            <span class="text-xs text-base-content/50">Current user</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% set hx_target = "#admin-users-table" %}
+  {% include "partials/pagination.html" %}
+  {% else %}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="card-body text-sm text-base-content/70">
+      No users match the selected filters.
+    </div>
+  </div>
+  {% endif %}
+</div>

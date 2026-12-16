@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Users &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight">User Management</h1>
+    <p class="text-sm text-base-content/70 mt-1">
+      Manage user roles, account activation, and directory access.
+    </p>
+  </div>
+
+  <form
+    action="/admin/users"
+    method="get"
+    hx-get="/admin/users"
+    hx-target="#admin-users-table"
+    hx-push-url="true"
+    class="flex flex-wrap gap-2 items-center"
+  >
+    <input
+      type="search"
+      name="search"
+      value="{{ search }}"
+      placeholder="Search email or name..."
+      class="input input-bordered input-sm w-64"
+    />
+    <select name="role" class="select select-bordered select-sm w-36">
+      <option value="">All roles</option>
+      <option value="student" {% if role_filter == "student" %}selected{% endif %}>Student</option>
+      <option value="instructor" {% if role_filter == "instructor" %}selected{% endif %}>Instructor</option>
+      <option value="admin" {% if role_filter == "admin" %}selected{% endif %}>Admin</option>
+    </select>
+    <select name="is_active" class="select select-bordered select-sm w-36">
+      <option value="">All statuses</option>
+      <option value="true" {% if is_active_filter == "true" %}selected{% endif %}>Active</option>
+      <option value="false" {% if is_active_filter == "false" %}selected{% endif %}>Inactive</option>
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+  </form>
+
+  <div id="admin-users-table">
+    {% include "partials/admin_users_table.html" %}
+  </div>
+</div>
+{% endblock %}
