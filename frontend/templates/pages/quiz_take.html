@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }} &mdash; Quiz{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-2xl font-bold">{{ quiz.title }}</h1>
+        <div class="flex gap-2">
+          <span class="badge badge-soft badge-primary">Passing: {{ quiz.passing_score }}%</span>
+          {% if quiz.max_attempts %}
+          <span class="badge badge-ghost">Max attempts: {{ quiz.max_attempts }}</span>
+          {% endif %}
+        </div>
+      </div>
+      {% if quiz.description %}
+      <p class="text-sm text-base-content/75">{{ quiz.description }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="quiz-result" class="empty:hidden">
+    {% if error %}
+      {% set alert_type = "error" %}
+      {% set message = error %}
+      {% include "partials/alert.html" %}
+    {% elif submission %}
+      {% include "partials/quiz_result.html" %}
+    {% endif %}
+  </div>
+
+  {% if quiz.questions %}
+  <form
+    action="/quizzes/{{ quiz.id }}/submit"
+    method="post"
+    hx-post="/quizzes/{{ quiz.id }}/submit"
+    hx-target="#quiz-result"
+    hx-swap="innerHTML"
+    class="space-y-4"
+  >
+    {% for question in quiz.questions %}
+    <div class="card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-3">
+        <div class="flex items-start justify-between gap-2">
+          <h2 class="font-semibold text-base">
+            {{ loop.index }}. {{ question.question_text }}
+          </h2>
+          <span class="badge badge-sm badge-ghost shrink-0">
+            {{ question.points }} pt{{ "s" if question.points != 1 else "" }}
+          </span>
+        </div>
+
+        {% if question.question_type == "multi_select" %}
+        <p class="text-xs text-base-content/60">Select all that apply.</p>
+        {% endif %}
+
+        <div class="space-y-2">
+          {% for option in question.options %}
+          <label class="flex items-center gap-3 p-2.5 rounded-lg border border-base-200 hover:bg-base-200/50 cursor-pointer">
+            {% if question.question_type == "multi_select" %}
+            <input
+              type="checkbox"
+              name="question_{{ question.id }}"
+              value="{{ option.id }}"
+              class="checkbox checkbox-primary checkbox-sm"
+            />
+            {% else %}
+            <input
+              type="radio"
+              name="question_{{ question.id }}"
+              value="{{ option.id }}"
+              class="radio radio-primary radio-sm"
+            />
+            {% endif %}
+            <span class="text-sm">{{ option.option_text }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="flex justify-end">
+      <button type="submit" class="btn btn-primary">Submit Quiz</button>
+    </div>
+  </form>
+  {% else %}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="card-body text-sm text-base-content/70">
+      This quiz does not have any questions yet.
+    </div>
+  </div>
+  {% endif %}
+
+  {% if submissions %}
+  <section class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-3">
+      <h2 class="text-lg font-bold">Previous Attempts</h2>
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>Attempt</th>
+              <th>Score</th>
+              <th>Points</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sub in submissions %}
+            <tr>
+              <td>#{{ sub.attempt_number }}</td>
+              <td class="font-semibold">{{ "%.1f"|format(sub.score) }}%</td>
+              <td>{{ sub.points_scored }} / {{ sub.total_points }}</td>
+              <td>
+                {% if sub.passed %}
+                <span class="badge badge-xs badge-success">Passed</span>
+                {% else %}
+                <span class="badge badge-xs badge-error">Failed</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

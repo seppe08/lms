@@ -1,0 +1,32 @@
+<div class="card border shadow-sm {% if submission.passed %}border-success bg-success/10{% else %}border-error bg-error/10{% endif %}">
+  <div class="card-body gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="text-lg font-bold">
+          Attempt #{{ submission.attempt_number }} Result:
+          {% if submission.passed %}Passed{% else %}Not Passed{% endif %}
+        </h3>
+        <p class="text-sm text-base-content/80">
+          Score: <span class="font-bold">{{ "%.1f"|format(submission.score) }}%</span>
+          ({{ submission.points_scored }} / {{ submission.total_points }} points)
+          &mdash; Passing score: {{ quiz.passing_score }}%
+        </p>
+      </div>
+      {% if submission.passed %}
+      <span class="badge badge-success badge-lg">PASSED</span>
+      {% else %}
+      <span class="badge badge-error badge-lg">TRY AGAIN</span>
+      {% endif %}
+    </div>
+
+    {% if submission.answers %}
+    <div class="flex flex-wrap gap-2 pt-2 border-t border-base-300/60">
+      {% for ans in submission.answers %}
+      <span class="badge badge-sm {% if ans.is_correct %}badge-success badge-soft{% else %}badge-error badge-soft{% endif %}">
+        Q{{ loop.index }}: {{ "Correct" if ans.is_correct else "Incorrect" }} (+{{ ans.points_awarded }})
+      </span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>

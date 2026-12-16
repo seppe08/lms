@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Certificates &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">My Certificates</h1>
+      <p class="text-sm text-base-content/70 mt-1">
+        Verified certificates earned upon completing 100% of a course.
+      </p>
+    </div>
+    <a href="/certificates/verify" class="btn btn-outline btn-sm">Verify a Certificate</a>
+  </div>
+
+  {% if certificates %}
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    {% for cert in certificates %}
+    <div class="card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-3">
+        <div class="flex items-center justify-between">
+          <span class="badge badge-success badge-soft">Verified Completion</span>
+          <span class="text-xs text-base-content/60">Course #{{ cert.course_id }}</span>
+        </div>
+        <div class="space-y-1">
+          <p class="text-xs text-base-content/60">Certificate Code</p>
+          <p class="font-mono font-bold text-lg">{{ cert.certificate_code }}</p>
+        </div>
+        <div class="card-actions justify-between items-center pt-2 border-t border-base-200">
+          <a href="/courses/{{ cert.course_id }}" class="btn btn-ghost btn-xs">View Course</a>
+          <a href="/certificates/verify/{{ cert.certificate_code }}" class="btn btn-primary btn-sm">
+            Public Verification
+          </a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="card-body items-center text-center py-12 gap-3">
+      <h2 class="text-lg font-semibold">No certificates earned yet</h2>
+      <p class="text-sm text-base-content/70">
+        Complete all lessons in an enrolled course to claim your completion certificate.
+      </p>
+      <a href="/courses" class="btn btn-primary btn-sm">Browse Courses</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

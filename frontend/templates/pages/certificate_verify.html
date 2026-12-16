@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Certificate &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-6">
+  <div class="text-center space-y-1">
+    <h1 class="text-2xl font-bold tracking-tight">Verify Certificate</h1>
+    <p class="text-sm text-base-content/70">
+      Enter a certificate code to verify its authenticity.
+    </p>
+  </div>
+
+  <form action="/certificates/verify" method="get" class="join w-full">
+    <input
+      type="text"
+      name="code"
+      value="{{ code }}"
+      placeholder="e.g. CERT-XXXX..."
+      class="input input-bordered join-item w-full font-mono"
+      required
+    />
+    <button type="submit" class="btn btn-primary join-item">Verify</button>
+  </form>
+
+  {% if error %}
+    {% set alert_type = "error" %}
+    {% set message = error %}
+    {% include "partials/alert.html" %}
+  {% endif %}
+
+  {% if result %}
+  <div class="card bg-base-100 border-2 border-success shadow-md">
+    <div class="card-body gap-4">
+      <div class="flex items-center justify-between">
+        <span class="badge badge-success">Valid Certificate</span>
+        <span class="font-mono text-xs text-base-content/70">{{ result.certificate_code }}</span>
+      </div>
+
+      <div class="space-y-2">
+        <p class="text-xs uppercase tracking-wider text-base-content/60">Awarded To</p>
+        <p class="text-xl font-bold">{{ result.student_name }}</p>
+      </div>
+
+      <div class="space-y-1">
+        <p class="text-xs uppercase tracking-wider text-base-content/60">Course Completed</p>
+        <p class="text-base font-semibold">{{ result.course_title }}</p>
+        {% if result.instructor_name %}
+        <p class="text-xs text-base-content/70">Instructor: {{ result.instructor_name }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
