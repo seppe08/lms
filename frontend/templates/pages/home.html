@@ -1,25 +1,124 @@
 {% extends "base.html" %}
 
-{% block title %}Home &mdash; LMS Portal{% endblock %}
+{% block title %}Dashboard &mdash; LMS Portal{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
-  <div class="card bg-base-100 shadow-sm border border-base-300">
+<div class="space-y-8">
+  <!-- Header Card -->
+  <section class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="text-2xl font-bold">
-            Welcome, {{ user.full_name or user.email }}
+            Welcome back, {{ user.full_name or user.email }}
           </h1>
           <p class="text-sm text-base-content/70 mt-1">
             Signed in as <span class="font-mono">{{ user.email }}</span>
           </p>
         </div>
-        <span class="badge badge-lg badge-primary badge-soft uppercase font-semibold">
-          {{ user.role }}
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="badge badge-lg badge-primary badge-soft uppercase font-semibold">
+            {{ user.role }}
+          </span>
+          <a href="/courses" class="btn btn-primary btn-sm">Browse Catalog</a>
+          {% if user.role in ("instructor", "admin") %}
+          <a href="/studio" class="btn btn-outline btn-sm">Instructor Studio</a>
+          {% endif %}
+          {% if user.role == "admin" %}
+          <a href="/admin/users" class="btn btn-outline btn-sm">Admin Users</a>
+          {% endif %}
+        </div>
       </div>
     </div>
-  </div>
+  </section>
+
+  <!-- Quick Stats -->
+  <section class="stats stats-vertical sm:stats-horizontal shadow-sm border border-base-300 bg-base-100 w-full">
+    <div class="stat">
+      <div class="stat-title">Active Enrollments</div>
+      <div class="stat-value text-primary">{{ enrolled_cards|length }}</div>
+      <div class="stat-desc">Courses currently in progress</div>
+    </div>
+    <div class="stat">
+      <div class="stat-title">Earned Certificates</div>
+      <div class="stat-value text-success">{{ certificates_count }}</div>
+      <div class="stat-desc">
+        <a href="/certificates" class="link link-hover">View certificates &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- My Learning -->
+  <section class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold">My Learning</h2>
+      <a href="/courses" class="btn btn-ghost btn-sm">Explore more courses &rarr;</a>
+    </div>
+
+    {% if enrolled_cards %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {% for item in enrolled_cards %}
+      {% set course = item.course %}
+      {% set progress = item.progress %}
+      <div class="card bg-base-100 border border-base-300 shadow-sm">
+        <div class="card-body justify-between gap-4">
+          <div class="space-y-2">
+            <h3 class="card-title text-lg">
+              <a href="/courses/{{ course.id }}" class="hover:text-primary">
+                {{ course.title }}
+              </a>
+            </h3>
+            <p class="text-sm text-base-content/70 line-clamp-2">
+              {{ course.description or "Continue where you left off." }}
+            </p>
+          </div>
+
+          <div class="space-y-3">
+            {% if progress %}
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs font-medium">
+                <span>{{ progress.completed_lessons }} / {{ progress.total_lessons }} lessons</span>
+                <span>{{ "%.0f"|format(progress.completion_percentage) }}%</span>
+              </div>
+              <progress
+                class="progress progress-primary w-full"
+                value="{{ progress.completion_percentage }}"
+                max="100"
+              ></progress>
+            </div>
+            {% endif %}
+
+            <div class="card-actions justify-between items-center pt-1">
+              <a href="/courses/{{ course.id }}" class="btn btn-ghost btn-xs">Details</a>
+              <div class="flex gap-2">
+                {% if progress and progress.completion_percentage >= 100 %}
+                <form action="/courses/{{ course.id }}/certificate" method="post">
+                  <button type="submit" class="btn btn-success btn-soft btn-sm">
+                    Claim Certificate
+                  </button>
+                </form>
+                {% endif %}
+                <a href="/learn/courses/{{ course.id }}" class="btn btn-primary btn-sm">
+                  Continue
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body items-center text-center py-12 gap-3">
+        <h3 class="text-lg font-semibold">You are not enrolled in any courses yet</h3>
+        <p class="text-sm text-base-content/70 max-w-md">
+          Discover published courses in the catalog, enroll with one click, and track your completion progress.
+        </p>
+        <a href="/courses" class="btn btn-primary btn-sm">Browse Course Catalog</a>
+      </div>
+    </div>
+    {% endif %}
+  </section>
 </div>
 {% endblock %}

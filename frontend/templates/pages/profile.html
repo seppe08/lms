@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Profile &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-6">
+  <div>
+    <h1 class="text-2xl font-bold tracking-tight">Account Profile</h1>
+    <p class="text-sm text-base-content/70 mt-1">Manage your personal details.</p>
+  </div>
+
+  <div id="profile-feedback" class="empty:hidden">
+    {% if success %}
+      {% set alert_type = "success" %}
+      {% set message = success %}
+      {% include "partials/alert.html" %}
+    {% elif error %}
+      {% set alert_type = "error" %}
+      {% set message = error %}
+      {% include "partials/alert.html" %}
+    {% endif %}
+  </div>
+
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm pb-3 border-b border-base-200">
+        <div>
+          <span class="text-base-content/60 block text-xs">Email</span>
+          <span class="font-mono font-medium">{{ user.email }}</span>
+        </div>
+        <div>
+          <span class="text-base-content/60 block text-xs">Role</span>
+          <span class="badge badge-sm badge-soft badge-primary uppercase mt-0.5">{{ user.role }}</span>
+        </div>
+      </div>
+
+      <form
+        action="/profile"
+        method="post"
+        hx-post="/profile"
+        hx-target="#profile-feedback"
+        hx-swap="innerHTML"
+        class="space-y-4"
+      >
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Full name</legend>
+          <input
+            type="text"
+            name="full_name"
+            value="{{ user.full_name or '' }}"
+            minlength="1"
+            maxlength="100"
+            required
+            class="input input-bordered w-full"
+          />
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
