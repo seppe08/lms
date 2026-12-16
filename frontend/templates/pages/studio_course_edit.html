@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ course.title }} &mdash; Studio{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="breadcrumbs text-sm text-base-content/70">
+      <ul>
+        <li><a href="/studio">Studio</a></li>
+        <li class="font-medium text-base-content">{{ course.title }}</li>
+      </ul>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="badge uppercase {% if course.status == 'published' %}badge-success{% elif course.status == 'draft' %}badge-warning{% else %}badge-ghost{% endif %}">
+        {{ course.status }}
+      </span>
+      <a href="/studio/courses/{{ course.id }}/roster" class="btn btn-outline btn-xs">Student Roster</a>
+      <a href="/courses/{{ course.id }}" class="btn btn-ghost btn-xs">Public Page</a>
+    </div>
+  </div>
+
+  {% if error %}
+    {% set alert_type = "error" %}
+    {% set message = error %}
+    {% include "partials/alert.html" %}
+  {% endif %}
+
+  <!-- Course Metadata & Workflow -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+    <div class="lg:col-span-2 card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-4">
+        <h2 class="text-lg font-bold">Course Details</h2>
+        <form action="/studio/courses/{{ course.id }}/update" method="post" class="space-y-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Title</legend>
+            <input type="text" name="title" value="{{ course.title }}" required class="input input-bordered w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Slug</legend>
+            <input type="text" name="slug" value="{{ course.slug }}" class="input input-bordered w-full font-mono text-sm" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Description</legend>
+            <textarea name="description" rows="3" class="textarea textarea-bordered w-full">{{ course.description or '' }}</textarea>
+          </fieldset>
+          <button type="submit" class="btn btn-primary btn-sm">Save Course Details</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 border border-base-300 shadow-sm">
+      <div class="card-body gap-3">
+        <h2 class="text-lg font-bold">Publishing</h2>
+        <p class="text-xs text-base-content/70">
+          Published courses appear in the public catalog and accept student enrollments.
+        </p>
+
+        {% if course.status != "published" %}
+        <form action="/studio/courses/{{ course.id }}/status" method="post">
+          <input type="hidden" name="action" value="publish" />
+          <button type="submit" class="btn btn-success btn-sm w-full">Publish Course</button>
+        </form>
+        {% else %}
+        <form action="/studio/courses/{{ course.id }}/status" method="post">
+          <input type="hidden" name="action" value="unpublish" />
+          <button type="submit" class="btn btn-warning btn-soft btn-sm w-full">Revert to Draft</button>
+        </form>
+        {% endif %}
+
+        {% if course.status != "archived" %}
+        <form action="/studio/courses/{{ course.id }}/status" method="post">
+          <input type="hidden" name="action" value="archive" />
+          <button type="submit" class="btn btn-outline btn-sm w-full">Archive Course</button>
+        </form>
+        {% endif %}
+
+        <div class="divider my-1"></div>
+        <form action="/studio/courses/{{ course.id }}/delete" method="post">
+          <button type="submit" class="btn btn-error btn-soft btn-xs w-full">Delete Course</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Module -->
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-3">
+      <h2 class="text-lg font-bold">Modules &amp; Lessons</h2>
+      <form action="/studio/courses/{{ course.id }}/modules" method="post" class="flex flex-wrap gap-2">
+        <input
+          type="text"
+          name="title"
+          required
+          minlength="2"
+          placeholder="New module title..."
+          class="input input-bordered input-sm flex-1 min-w-56"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">+ Add Module</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modules List -->
+  {% for module in course.modules %}
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-base-200">
+        <h3 class="font-bold text-base">Module {{ module.position }}: {{ module.title }}</h3>
+        <div class="flex items-center gap-1">
+          <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/move" method="post">
+            <input type="hidden" name="direction" value="up" />
+            <button type="submit" class="btn btn-ghost btn-xs" {% if loop.first %}disabled{% endif %}>&uarr;</button>
+          </form>
+          <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/move" method="post">
+            <input type="hidden" name="direction" value="down" />
+            <button type="submit" class="btn btn-ghost btn-xs" {% if loop.last %}disabled{% endif %}>&darr;</button>
+          </form>
+          <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/delete" method="post">
+            <button type="submit" class="btn btn-ghost btn-xs text-error">Delete Module</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Lessons in module -->
+      {% if module.lessons %}
+      <ul class="divide-y divide-base-200">
+        {% for lesson in module.lessons %}
+        <li class="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="badge badge-xs badge-outline uppercase">{{ lesson.content_type }}</span>
+            <span class="font-medium">{{ lesson.position }}. {{ lesson.title }}</span>
+            {% if lesson.duration_minutes %}
+            <span class="text-xs text-base-content/60">({{ lesson.duration_minutes }} min)</span>
+            {% endif %}
+          </div>
+          <div class="flex items-center gap-1">
+            <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/lessons/{{ lesson.id }}/move" method="post">
+              <input type="hidden" name="direction" value="up" />
+              <button type="submit" class="btn btn-ghost btn-xs" {% if loop.first %}disabled{% endif %}>&uarr;</button>
+            </form>
+            <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/lessons/{{ lesson.id }}/move" method="post">
+              <input type="hidden" name="direction" value="down" />
+              <button type="submit" class="btn btn-ghost btn-xs" {% if loop.last %}disabled{% endif %}>&darr;</button>
+            </form>
+            <form action="/studio/courses/{{ course.id }}/lessons/{{ lesson.id }}/delete" method="post">
+              <button type="submit" class="btn btn-ghost btn-xs text-error">Delete</button>
+            </form>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      <!-- Add Lesson -->
+      <details class="collapse collapse-arrow bg-base-200/50 border border-base-200">
+        <summary class="collapse-title text-xs font-semibold py-2 min-h-0">+ Add Lesson to Module</summary>
+        <div class="collapse-content">
+          <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/lessons" method="post" class="space-y-3 pt-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input type="text" name="title" required placeholder="Lesson title" class="input input-bordered input-sm sm:col-span-2" />
+              <select name="content_type" class="select select-bordered select-sm">
+                <option value="text">Text</option>
+                <option value="video">Video URL</option>
+                <option value="link">External Link</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input type="url" name="content_url" placeholder="https://... (for video/link)" class="input input-bordered input-sm sm:col-span-2" />
+              <input type="number" name="duration_minutes" min="0" placeholder="Duration (min)" class="input input-bordered input-sm" />
+            </div>
+            <textarea name="content" rows="3" placeholder="Lesson text content (required for text lessons)" class="textarea textarea-bordered w-full text-sm"></textarea>
+            <button type="submit" class="btn btn-primary btn-xs">Create Lesson</button>
+          </form>
+        </div>
+      </details>
+
+      <!-- Module Quizzes -->
+      <div class="pt-2 border-t border-base-200 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wide text-base-content/70">Module Quizzes</span>
+          <form action="/studio/courses/{{ course.id }}/modules/{{ module.id }}/quizzes" method="post" class="flex gap-1.5">
+            <input type="text" name="title" required placeholder="New quiz title..." class="input input-bordered input-xs w-44" />
+            <input type="number" name="passing_score" value="70" min="0" max="100" class="input input-bordered input-xs w-16" title="Passing %" />
+            <button type="submit" class="btn btn-outline btn-xs">+ Add Quiz</button>
+          </form>
+        </div>
+
+        {% set quizzes = module_quizzes.get(module.id, []) %}
+        {% if quizzes %}
+        <div class="flex flex-wrap gap-2">
+          {% for quiz in quizzes %}
+          <a href="/studio/courses/{{ course.id }}/quizzes/{{ quiz.id }}" class="btn btn-xs btn-soft btn-primary">
+            Edit Quiz: {{ quiz.title }}
+          </a>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Quiz {{ quiz.title }} &mdash; Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="breadcrumbs text-sm text-base-content/70">
+      <ul>
+        <li><a href="/studio">Studio</a></li>
+        <li><a href="/studio/courses/{{ course_id }}">Course Builder</a></li>
+        <li class="font-medium text-base-content">{{ quiz.title }}</li>
+      </ul>
+    </div>
+    <form action="/studio/courses/{{ course_id }}/quizzes/{{ quiz.id }}/delete" method="post">
+      <button type="submit" class="btn btn-error btn-soft btn-xs">Delete Quiz</button>
+    </form>
+  </div>
+
+  {% if error %}
+    {% set alert_type = "error" %}
+    {% set message = error %}
+    {% include "partials/alert.html" %}
+  {% endif %}
+
+  <!-- Quiz Settings -->
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <h1 class="text-xl font-bold">Quiz Settings</h1>
+      <form action="/studio/courses/{{ course_id }}/quizzes/{{ quiz.id }}/update" method="post" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <fieldset class="fieldset sm:col-span-2">
+            <legend class="fieldset-legend">Title</legend>
+            <input type="text" name="title" value="{{ quiz.title }}" required class="input input-bordered w-full input-sm" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Passing Score (%)</legend>
+            <input type="number" name="passing_score" value="{{ quiz.passing_score }}" min="0" max="100" class="input input-bordered w-full input-sm" />
+          </fieldset>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <fieldset class="fieldset sm:col-span-2">
+            <legend class="fieldset-legend">Description</legend>
+            <input type="text" name="description" value="{{ quiz.description or '' }}" class="input input-bordered w-full input-sm" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Max Attempts</legend>
+            <input type="number" name="max_attempts" value="{{ quiz.max_attempts or '' }}" min="1" placeholder="Unlimited" class="input input-bordered w-full input-sm" />
+          </fieldset>
+        </div>
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
+          <input type="checkbox" name="is_published" class="checkbox checkbox-sm checkbox-primary" {% if quiz.is_published %}checked{% endif %} />
+          <span>Published (visible to enrolled students)</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Question -->
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <h2 class="text-lg font-bold">Add Question</h2>
+      <form action="/studio/courses/{{ course_id }}/quizzes/{{ quiz.id }}/questions" method="post" class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input type="text" name="question_text" required placeholder="Question prompt..." class="input input-bordered input-sm sm:col-span-2" />
+          <select name="question_type" class="select select-bordered select-sm">
+            <option value="multiple_choice">Multiple Choice</option>
+            <option value="true_false">True / False</option>
+            <option value="multi_select">Multi-Select</option>
+          </select>
+          <input type="number" name="points" value="1" min="1" placeholder="Points" class="input input-bordered input-sm" />
+        </div>
+
+        <p class="text-xs text-base-content/70">Options (check the correct answer(s); at least 2 options required):</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {% for i in [1, 2, 3, 4] %}
+          <label class="flex items-center gap-2">
+            <input type="checkbox" name="correct_options" value="{{ i }}" class="checkbox checkbox-xs checkbox-success" {% if i == 1 %}checked{% endif %} />
+            <input
+              type="text"
+              name="option_{{ i }}"
+              placeholder="Option {{ i }}{% if i <= 2 %} (required){% else %} (optional){% endif %}"
+              class="input input-bordered input-xs w-full"
+              {% if i <= 2 %}required{% endif %}
+            />
+          </label>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">+ Add Question</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Existing Questions -->
+  <div class="space-y-3">
+    <h2 class="text-lg font-bold">Questions ({{ quiz.questions|length }})</h2>
+    {% for q in quiz.questions %}
+    <div class="card bg-base-100 border border-base-300">
+      <div class="card-body py-4 gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="badge badge-xs badge-ghost uppercase mr-1">{{ q.question_type }}</span>
+            <span class="font-semibold">{{ loop.index }}. {{ q.question_text }}</span>
+            <span class="text-xs text-base-content/60 ml-1">({{ q.points }} pts)</span>
+          </div>
+          <form action="/studio/courses/{{ course_id }}/quizzes/{{ quiz.id }}/questions/{{ q.id }}/delete" method="post">
+            <button type="submit" class="btn btn-ghost btn-xs text-error">Delete</button>
+          </form>
+        </div>
+        <ul class="text-sm space-y-1 pl-4">
+          {% for opt in q.options %}
+          <li class="{% if opt.is_correct %}text-success font-medium{% else %}text-base-content/75{% endif %}">
+            {{ "✓" if opt.is_correct else "•" }} {{ opt.option_text }}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Student Submissions -->
+  {% if submissions %}
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-3">
+      <h2 class="text-lg font-bold">Student Submissions ({{ submissions|length }})</h2>
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Attempt</th>
+              <th>Score</th>
+              <th>Points</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sub in submissions %}
+            <tr>
+              <td>#{{ sub.user_id }}</td>
+              <td>#{{ sub.attempt_number }}</td>
+              <td>{{ "%.1f"|format(sub.score) }}%</td>
+              <td>{{ sub.points_scored }} / {{ sub.total_points }}</td>
+              <td>
+                {% if sub.passed %}
+                <span class="badge badge-xs badge-success">Passed</span>
+                {% else %}
+                <span class="badge badge-xs badge-error">Failed</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

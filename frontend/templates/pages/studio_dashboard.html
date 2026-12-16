@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Instructor Studio &mdash; LMS Portal{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold tracking-tight">Instructor Studio</h1>
+      <p class="text-sm text-base-content/70 mt-1">
+        Create courses, organize modules and lessons, and track student progress.
+      </p>
+    </div>
+    <a href="/studio/courses/new" class="btn btn-primary btn-sm">+ New Course</a>
+  </div>
+
+  <form action="/studio" method="get" class="flex flex-wrap gap-2 items-center">
+    <input
+      type="search"
+      name="search"
+      value="{{ search }}"
+      placeholder="Search courses..."
+      class="input input-bordered input-sm w-64"
+    />
+    <select name="status" class="select select-bordered select-sm w-40">
+      <option value="">All statuses</option>
+      <option value="draft" {% if status_filter == "draft" %}selected{% endif %}>Draft</option>
+      <option value="published" {% if status_filter == "published" %}selected{% endif %}>Published</option>
+      <option value="archived" {% if status_filter == "archived" %}selected{% endif %}>Archived</option>
+    </select>
+    <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+  </form>
+
+  {% if courses %}
+  <div class="overflow-x-auto bg-base-100 border border-base-300 rounded-box shadow-sm">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Slug</th>
+          <th class="text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for course in courses %}
+        <tr>
+          <td class="font-semibold">{{ course.title }}</td>
+          <td>
+            <span class="badge badge-sm uppercase {% if course.status == 'published' %}badge-success{% elif course.status == 'draft' %}badge-warning{% else %}badge-ghost{% endif %}">
+              {{ course.status }}
+            </span>
+          </td>
+          <td class="font-mono text-xs text-base-content/70">{{ course.slug }}</td>
+          <td class="text-right space-x-1">
+            <a href="/studio/courses/{{ course.id }}" class="btn btn-primary btn-xs">Builder</a>
+            <a href="/studio/courses/{{ course.id }}/roster" class="btn btn-outline btn-xs">Roster</a>
+            <a href="/courses/{{ course.id }}" class="btn btn-ghost btn-xs">Preview</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% set hx_target = "" %}
+  {% include "partials/pagination.html" %}
+  {% else %}
+  <div class="card bg-base-100 border border-base-300">
+    <div class="card-body items-center text-center py-12 gap-3">
+      <h2 class="text-lg font-semibold">No courses yet</h2>
+      <p class="text-sm text-base-content/70">Create your first draft course to start authoring.</p>
+      <a href="/studio/courses/new" class="btn btn-primary btn-sm">+ New Course</a>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

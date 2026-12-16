@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}New Course &mdash; Instructor Studio{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto space-y-6">
+  <div class="breadcrumbs text-sm text-base-content/70">
+    <ul>
+      <li><a href="/studio">Instructor Studio</a></li>
+      <li class="font-medium text-base-content">New Course</li>
+    </ul>
+  </div>
+
+  <div class="card bg-base-100 border border-base-300 shadow-sm">
+    <div class="card-body gap-4">
+      <h1 class="text-xl font-bold">Create a New Course</h1>
+
+      {% if error %}
+        {% set alert_type = "error" %}
+        {% set message = error %}
+        {% include "partials/alert.html" %}
+      {% endif %}
+
+      <form action="/studio/courses" method="post" class="space-y-4">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Course Title</legend>
+          <input
+            type="text"
+            name="title"
+            value="{{ title }}"
+            minlength="3"
+            maxlength="200"
+            required
+            placeholder="e.g. FastAPI Systems Engineering"
+            class="input input-bordered w-full"
+          />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Slug (optional)</legend>
+          <input
+            type="text"
+            name="slug"
+            value="{{ slug }}"
+            pattern="[a-z0-9-]+"
+            placeholder="fastapi-systems-engineering"
+            class="input input-bordered w-full font-mono text-sm"
+          />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Description</legend>
+          <textarea
+            name="description"
+            rows="4"
+            maxlength="5000"
+            placeholder="What will students learn in this course?"
+            class="textarea textarea-bordered w-full"
+          >{{ description }}</textarea>
+        </fieldset>
+
+        <div class="flex justify-end gap-2">
+          <a href="/studio" class="btn btn-ghost btn-sm">Cancel</a>
+          <button type="submit" class="btn btn-primary btn-sm">Create Draft Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
