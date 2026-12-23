@@ -44,6 +44,17 @@ def create_app() -> FastAPI:
     app.state.templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
     @app.middleware("http")
+    async def add_security_headers(request: Request, call_next) -> Response:
+        response: Response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy", "geolocation=(), microphone=(), camera=()"
+        )
+        return response
+
+    @app.middleware("http")
     async def persist_refreshed_auth_cookies(request: Request, call_next) -> Response:
         response: Response = await call_next(request)
         refreshed = getattr(request.state, "refreshed_tokens", None)
@@ -85,6 +96,10 @@ def create_app() -> FastAPI:
             },
             status_code=exc.status_code,
         )
+
+    @app.get("/health", tags=["health"], summary="Frontend health check")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
 
     app.include_router(dashboard_router)
     app.include_router(auth_router)
